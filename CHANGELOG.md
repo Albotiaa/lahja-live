@@ -24,6 +24,7 @@ fixed are logged in `docs/ISSUES.md`; changes to the evaluation design in
 - [#29](https://github.com/Albotiaa/lahja-live/pull/29) Deepgram run names (dev language checks, smoke test); progress panel needs a real key.
 - [#30](https://github.com/Albotiaa/lahja-live/pull/30) Error analysis (9.7), phantom test result (6.0/h, PR-05 not met), Deepgram queue.
 - [#31](https://github.com/Albotiaa/lahja-live/pull/31) Recorder: at most one capped recording per live session; report picks up Deepgram results.
+- [#32](https://github.com/Albotiaa/lahja-live/pull/32) Deadline runs complete: loop-guard ablation, capacity, Deepgram language-mode check.
 
 ## Phase 6: run queues and results tables ([#6](https://github.com/Albotiaa/lahja-live/pull/6))
 

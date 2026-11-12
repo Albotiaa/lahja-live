@@ -1,0 +1,9 @@
+system: deepgram-nova-3
+endpoint: wss://api.deepgram.com/v1/listen
+language_mode: multi
+languages:
+  gulf_sada22_dev: multi
+  egy_casablanca_dev: multi
+  msa_fleurs_dev: multi
+interim_results: true
+endpointing_ms: 300

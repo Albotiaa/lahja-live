@@ -1,0 +1,25 @@
+{
+  "run_id": "20261112-195305-capacity-2724cf6c",
+  "name": "capacity",
+  "started": "2026-11-12T19:53:05",
+  "config_sha1": "2724cf6c",
+  "git": {
+    "commit": "d5086f083f7192aeb4d192d67ac3b27910bcab0a",
+    "dirty": false
+  },
+  "hashes": {
+    "for_scoring": "ee5d6cdef853752e",
+    "metrics": "1802e0d098b0662b",
+    "default_config": "784c6b5ba4707c02"
+  },
+  "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "processor": "arm",
+    "python": "3.13.5"
+  },
+  "system": "lahja-streaming",
+  "set": "egy_casablanca",
+  "max_n": 2,
+  "overrides": [],
+  "finished": "2026-11-12T19:59:26"
+}
