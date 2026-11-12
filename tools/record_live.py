@@ -135,11 +135,16 @@ def watch(interval_min: int, duration_s: int) -> None:
 
     Every `interval_min` minutes each consented creator not already being
     recorded is checked; a live one is recorded (lowest quality: only the audio
-    is used) until the stream ends or `duration_s` passes."""
+    is used) until the stream ends or `duration_s` passes. A creator whose
+    recording hit the cap is skipped until they have been seen offline once,
+    so one live session gives at most `duration_s` of audio."""
     if not STREAMLINK.exists():
         sys.exit("streamlink missing: data/tools/recorder-venv/bin/pip install streamlink")
     RAW.mkdir(parents=True, exist_ok=True)
     active: dict[str, tuple[subprocess.Popen, float, Path]] = {}
+    cap_file = RAW.parent / "capped.json"   # survives restarts of the watcher
+    capped: set[str] = set(json.loads(cap_file.read_text())) if cap_file.exists() else set()
+    save_capped = lambda: cap_file.write_text(json.dumps(sorted(capped)))
     log = lambda m: print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {m}", flush=True)
     log(f"watching {len(consented())} consented creator(s) every {interval_min} min; cap {duration_s} s per recording")
     while True:
@@ -147,6 +152,9 @@ def watch(interval_min: int, duration_s: int) -> None:
         for h, (proc, t0, out) in list(active.items()):
             if proc.poll() is not None or time.time() - t0 > duration_s or h not in handles:
                 if proc.poll() is None:
+                    if time.time() - t0 > duration_s:
+                        capped.add(h)
+                        save_capped()
                     proc.terminate()
                     try:
                         proc.wait(timeout=20)
@@ -162,6 +170,11 @@ def watch(interval_min: int, duration_s: int) -> None:
                 live = _is_live(h)
             except subprocess.TimeoutExpired:
                 log(f"@{h}: live check timed out")
+                continue
+            if not live and h in capped:
+                capped.discard(h)
+                save_capped()
+            elif h in capped:
                 continue
             if live:
                 out = RAW / f"{h}-{time.strftime('%Y%m%d-%H%M%S')}.ts"
