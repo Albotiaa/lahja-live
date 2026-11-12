@@ -147,6 +147,15 @@ def loop_stats(run_name: str, set_id: str) -> tuple[int, float] | None:
     return len(loop), (sum(r["char_edits"] for r in loop) / tot if tot else 0.0)
 
 
+def dg_run() -> Path | None:
+    """The Deepgram test run (system 4): deepgram-ar or deepgram-multi, whichever exists."""
+    for m_ in ("ar", "multi"):
+        d = run(f"deepgram-{m_}")
+        if d is not None:
+            return d
+    return None
+
+
 def n_tests() -> int:
     return sum(p.read_text().count("def test_") for p in (ROOT / "tests").glob("test_*.py"))
 
@@ -683,7 +692,7 @@ def section8(doc):
         ["D. Phantom captions", "Non-speech test half", "3", "done" if st["D"] else "pending"],
         ["E. Loop-guard ablation", "Five test sets, 10 min each", "3", "done" if st["E"] else "pending"],
         ["F. Concurrent streams", "Egyptian sessions, 1 and 2 streams", "3", "done" if st["F"] else "pending"],
-        ["G. Commercial comparison", "Same sessions as C", "4", "pending (API key)"],
+        ["G. Commercial comparison", "Same sessions as C", "4", "done" if dg_run() else "pending"],
     ])
     para(doc, f"Table {t} lists the scenarios and their state at the time of writing.")
     h2(doc, "8.5. Evaluation metrics")
@@ -935,9 +944,40 @@ def section9(doc):
              (f", and does not hold on {join(large)}." if large else "."))
     else:
         para(doc, "The offline-versus-streaming comparison (H2) waits for the streaming test run.")
-    para(doc, "The code for the Deepgram Nova-3 comparison (system 4) is ready and uses the same sessions, clock "
-              "and scoring, but it needs an API key that the project did not have before the deadline. System 4 "
-              "has no results in this version.")
+    dg = dg_run()
+    if dg:
+        mode = dg.name.split("-deepgram-")[1].rsplit("-", 1)[0]
+        q3 = csv_rows(f"q3_deepgram_{mode}")
+        t = table(doc, f"Lahja Live (system 3) and Deepgram Nova-3 streaming (system 4, language mode '{mode}') on "
+                       "the same test sessions.",
+                  ["Test set", "Lahja CER %", "Deepgram CER %", "Lahja draft median s", "Deepgram draft median s",
+                   "Lahja rewritten %", "Deepgram rewritten %"], q3,
+                  "Same sessions, clock and scoring. Deepgram latency includes the network round trip from the test "
+                  "machine. Intervals: block bootstrap within sessions.") if q3 else None
+        dm = metrics(dg.name.split("-", 2)[2].rsplit("-", 1)[0])
+        fm2 = metrics("stream-final")
+        better = [LABEL[s_] for s_ in SETS if s_ in (dm.get("sets") or {}) and s_ in (fm2.get("sets") or {})
+                  and fm2["sets"][s_]["cer"] < dm["sets"][s_]["cer"]]
+        worse = [LABEL[s_] for s_ in SETS if s_ in (dm.get("sets") or {}) and s_ in (fm2.get("sets") or {})
+                 and fm2["sets"][s_]["cer"] > dm["sets"][s_]["cer"]]
+        dev_txt = ""
+        for m_ in ("ar", "multi", "dialect"):
+            dd = metrics(f"deepgram-dev-{m_}")
+            if dd:
+                vals = [v["cer"] for v in dd["sets"].values()]
+                dev_txt += f"{m_} {100 * sum(vals) / len(vals):.1f}%, "
+        para(doc, (f"Table {t} compares the two streaming systems. " if t else "") +
+             f"The language mode '{mode}' was chosen on development data, as the protocol requires (mean dev CER: "
+             f"{dev_txt.rstrip(', ')}; the 'dialect' mode gives Deepgram the set's dialect code, which Lahja Live "
+             "never receives, so it was not eligible). " +
+             (f"Lahja Live's CER point estimate is lower on {join(better)}" if better else "") +
+             ("; " if better and worse else "") + (f"Deepgram's is lower on {join(worse)}" if worse else "") +
+             ", and the table gives the intervals to judge whether a difference is real. Deepgram shows interim results as soon as it has them and revises them freely, so its rewrite "
+             "share and draft latency describe a different trade-off from Lahja Live's stable drafts.")
+    else:
+        para(doc, "The code for the Deepgram Nova-3 comparison (system 4) is ready and uses the same sessions, "
+                  "clock and scoring; its test run had not finished at the time of writing, so System 4 has no "
+                  "results in this version.")
 
     h2(doc, "9.4. Ablation study")
     am = metrics("stream-abl-noloopguard")
@@ -1088,11 +1128,15 @@ def section10(doc):
               "than on conversational dialect.")
     if vad:
         mus = [r["triggers_per_hour"]["music"] for r in vad["rows"]]
-        para(doc, "Non-speech audio splits cleanly by kind. Noise and room tone produced no phantom captions on the "
-                  "tuning half, while instrumental music produced them all, and raising the VAD threshold from "
+        bk = (pm or {}).get("by_kind") or {}
+        test_txt = ("On the test half the picture is less clean: " +
+                    join([f"{n} from {k.replace('roomtone', 'room tone')}" for k, n in bk.items() if n]) +
+                    ", so noise is not safe either, though the counts are small. ") if any(bk.values()) else ""
+        para(doc, "On the tuning half, noise and room tone produced no phantom captions and instrumental music "
+                  "produced them all. " + test_txt + "Raising the VAD threshold from "
                   f"{vad['rows'][0]['threshold']} to {vad['rows'][-1]['threshold']} still leaves {min(mus):.0f} or "
                   "more music detections per hour (Section 9.2.1). Game soundtracks and background music are "
-                  "common on TikTok LIVE, so this is the condition most likely to produce phantom captions in use.")
+                  "common on TikTok LIVE, so music is the condition most likely to produce phantom captions in use.")
     para(doc, "Of the four draft-display variants tried on development data, only stable drafts met PR-04. The loop-guard ablation and the concurrent-stream test (Sections 9.4 and 9.6) probe the "
               "remaining two failure modes, runaway repetition and load. For statistical sensitivity, Table "
               f"{REF.get('offline', '18')} reports utterance-level and cluster-level intervals side by side.")
@@ -1130,8 +1174,10 @@ def section10(doc):
               ["Set", "Requirement (decision quantity)", "Estimate [95% CI]", "Verdict"], rows,
               "The verdicts judge latency requirements through exceedance shares, e.g. median ≤ 1.5 s if and only if "
               "P(draft > 1.5 s) ≤ 50%.")
-    para(doc, f"Table {t} collects the verdicts. PR-06 needs the L4 and stays open, and the Deepgram comparison "
-              "waits for an API key. Neither changes the verdicts above, but both belong in a complete evaluation.")
+    para(doc, f"Table {t} collects the verdicts. PR-06 needs the L4 and stays open" +
+         ("." if dg_run() else ", and the Deepgram comparison is still running.") +
+         " Every latency verdict was measured on the Mac and has to be repeated on the L4 before it can count "
+         "against the requirement as written.")
 
 
 NEW_REFERENCES = [
