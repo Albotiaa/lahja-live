@@ -26,6 +26,7 @@ fixed are logged in `docs/ISSUES.md`; changes to the evaluation design in
 - [#31](https://github.com/Albotiaa/lahja-live/pull/31) Recorder: at most one capped recording per live session; report picks up Deepgram results.
 - [#32](https://github.com/Albotiaa/lahja-live/pull/32) Deadline runs complete: loop-guard ablation, capacity, Deepgram language-mode check.
 - [#33](https://github.com/Albotiaa/lahja-live/pull/33) Second report fact-check; cleaner drops bare punctuation (I-20); streaming-cost table matching fixed (I-21); protocol C18.
+- [#34](https://github.com/Albotiaa/lahja-live/pull/34) Deepgram Nova-3 comparison on the test sessions; final report build for the deadline.
 
 ## Phase 6: run queues and results tables ([#6](https://github.com/Albotiaa/lahja-live/pull/6))
 
