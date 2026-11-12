@@ -191,3 +191,11 @@ utterances) and MSA dev have none.
 - C12 Own-recording drafting and segmentation changed to avoid favouring the tested system.
 - C13 Text-overlap leakage check run (none found).
 - C14 Attention-guided policy formally descoped on the Mac.
+- C15 Draft display candidates extended on development data after a dev
+  analysis (`stream-dev-h0`: 38% of displayed drafts rewritten; 97% of
+  rewritten words had been seen in only one pass, 62% were the last draft
+  word): besides hold-back 0, 0.3 and 0.6 s, "stable drafts" (a draft shown
+  only after two consecutive passes agree on it, `draft_min_passes: 2`), the
+  same with 0.3 s hold-back, and "drafts off" (committed words only). Choice
+  rule unchanged: the option meeting PR-04 on dev with the smallest draft
+  latency, otherwise the best trade-off, stated as such.

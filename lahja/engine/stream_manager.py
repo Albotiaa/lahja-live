@@ -21,6 +21,9 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from difflib import SequenceMatcher
+
+from lahja.delivery.normalise import for_scoring
 from lahja.engine.loopguard import collapse_loops
 from lahja.engine.policy import LocalAgreement
 from lahja.engine.prompt import build_prompt
@@ -73,6 +76,9 @@ class StreamSession:
         self.clear_after = float(cfg["overlay"]["clear_after_silence_s"])
         self.draft_holdback_s = float(s.get("draft_holdback_s", 0.0))
         self.loop_max_repeats = int(s.get("loop_guard_max_repeats", 3))
+        self.show_drafts = bool(s.get("show_drafts", True))
+        self.draft_min_passes = int(s.get("draft_min_passes", 1))
+        self._prev_drafts: list[str] = []
         self.policy = LocalAgreement(int(s.get("agreement_n", 2)))
 
         self.samples_in = 0
@@ -173,6 +179,7 @@ class StreamSession:
                 self.finals.popleft()
             # An empty final (too short, or its decode failed) commits the last drafts.
             commit, drafts = (self.policy.flush(words) if len(job.audio) else self.policy.flush()), []
+            self._prev_drafts = []
         else:
             commit, drafts = self.policy.update(words)
             self._maybe_trim()
@@ -181,8 +188,29 @@ class StreamSession:
                 # probably a word still being spoken; showing it invites a rewrite.
                 cutoff = job.end_s - self.draft_holdback_s
                 drafts = [w for w in drafts if w.end <= cutoff]
+            drafts = self._stable(drafts)
         self.seq += 1
         return Update(self.stream_id, job.kind, commit, drafts, job.end_s, decode_s, self.seq, no_speech_skip)
+
+    def _stable(self, drafts: list[Word]) -> list[Word]:
+        """Display filter for drafts (dev analysis: 97% of rewritten drafts had
+        been seen in only one pass). With draft_min_passes = 2 a draft is shown
+        only if the previous pass produced the same word in the aligned position
+        of its draft tail; show_drafts = False shows committed words only."""
+        keys = [for_scoring(w.text) for w in drafts]
+        prev, self._prev_drafts = self._prev_drafts, keys
+        if not self.show_drafts:
+            return []
+        if self.draft_min_passes < 2:
+            return drafts
+        sm = SequenceMatcher(a=prev, b=keys, autojunk=False)
+        seen = {b.b + i for b in sm.get_matching_blocks() for i in range(b.size)}
+        out = []
+        for i, w in enumerate(drafts):   # keep a prefix: never show a later word without the earlier ones
+            if i not in seen:
+                break
+            out.append(w)
+        return out
 
     def _maybe_trim(self) -> None:
         if not self.in_utt or len(self.buf) <= self.max_buffer:
