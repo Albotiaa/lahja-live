@@ -13,6 +13,8 @@ stopped on non-speech.
 """
 from __future__ import annotations
 
+import re
+
 from collections import Counter
 from dataclasses import dataclass
 from pathlib import Path
@@ -36,6 +38,9 @@ def _read_list(path: str | Path | None) -> list[str]:
         if line:
             out.append(line)
     return out
+
+
+_HAS_WORD = re.compile(r"\w")
 
 
 @dataclass
@@ -95,7 +100,12 @@ class Cleaner:
     def _filter(self, words: list[Word], count: bool) -> list[Word]:
         kept = []
         for w in words:
-            if w.prob < self.min_prob:
+            if not _HAS_WORD.search(w.text):
+                # punctuation on its own (the backend merges punctuation into the previous word, so a
+                # standalone mark has no word to attach to): never a caption (docs/ISSUES.md I-20)
+                if count:
+                    self.dropped["punctuation"] += 1
+            elif w.prob < self.min_prob:
                 if count:
                     self.dropped["low_prob"] += 1
             else:

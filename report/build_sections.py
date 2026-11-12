@@ -153,6 +153,20 @@ def ucer(v: dict) -> float | None:
     return bb["estimate"] if bb else v.get("cer")
 
 
+def phantom_texts(name: str) -> list[str]:
+    """Text of every phantom caption (one per closed update that displayed anything) in a phantom run."""
+    d = run(name)
+    out = []
+    if d is None:
+        return out
+    for f in sorted(d.glob("events-*.jsonl")):
+        for l in f.read_text(encoding="utf-8").splitlines():
+            e = json.loads(l)
+            if e.get("type") == "update" and (e.get("commit") or e.get("drafts")):
+                out.append(" ".join(w["text"] for w in (e.get("commit") or []) + (e.get("drafts") or [])))
+    return out
+
+
 def dg_run() -> Path | None:
     """The Deepgram test run (system 4): deepgram-ar or deepgram-multi, whichever exists."""
     for m_ in ("ar", "multi"):
@@ -516,8 +530,7 @@ def section5(doc):
     items(doc, [
         "H1. The dialect checkpoint has a lower CER than stock large-v3-turbo on Gulf and Egyptian speech.",
         "H2. Streaming costs little accuracy against the same model run offline on the same utterances.",
-        "H3. Stable drafts bring rewritten words under the 5% target of PR-04 while draft latency stays within "
-        "PR-01.",
+        "H3. Stable drafts bring rewritten words under the 5% target of PR-04 at a small latency cost.",
         "H4. The cleaner keeps phantom captions at or below one per hour of non-speech audio (PR-05).",
     ])
 
@@ -858,10 +871,11 @@ def section9(doc):
                   "phantom word. These rates rest on few events: "
                   f"{round(base['phantom_per_hour'] * tun['hours'])}, {round(bl0['phantom_per_hour'] * tun['hours'])} "
                   f"and {round(rec['phantom_per_hour'] * tun['hours'])} captions in {tun['hours']:.2f} h, mostly from "
-                  "one session and two music files. The registered tuning rule, the smallest threshold meeting "
-                  "PR-05, had no answer because no threshold met it. After seeing the sweep, and before any test "
-                  "run, a cap of 2% real-word loss was added as a fallback (protocol C16); within it every threshold "
-                  "gives the same phantom rate, so the threshold stayed at 0, and PR-05 looked likely to fail.")
+                  "one session and two music files. The protocol's rule, the smallest threshold meeting PR-05, had "
+                  f"no answer because no threshold met it; the committed tuning script fell back to the best "
+                  f"available threshold, {rec['tau']:.1f}. After seeing the sweep, and before any test run, a cap of "
+                  "2% real-word loss was added instead (protocol C16); within it every threshold gives the same "
+                  "phantom rate, so the threshold stayed at 0, and PR-05 looked likely to fail.")
     if vad:
         mus = [r["triggers_per_hour"]["music"] for r in vad["rows"]]
         kept = [r["speech_kept"] for r in vad["rows"]]
@@ -890,6 +904,13 @@ def section9(doc):
             over = [LABEL[s] for s in SETS if s in dmed and dmed[s] > 1.5]
             rw = [v["rewrite_share"] for v in sv.values() if v.get("rewrite_share") is not None]
             p95 = {s: v["draft_latency_s"]["p95"] for s, v in sv.items() if v["draft_latency_s"]["p95"] is not None}
+            pr01_fail = []
+            for s_ in SETS:
+                bb_ = (sv.get(s_) or {}).get("block_bootstrap", {})
+                lo1 = (bb_.get("share_draft_gt_1_5") or {}).get("ci95", [0, 0])[0]
+                lo2 = (bb_.get("share_draft_gt_2_5") or {}).get("ci95", [0, 0])[0]
+                if lo1 > 0.5 or lo2 > 0.05:
+                    pr01_fail.append(LABEL[s_])
             cer_ok = [LABEL[s] for s in SETS if s in sv and ucer(sv[s]) is not None and ucer(sv[s]) <= 0.15]
             para(doc, f"Median draft latency ranges from {min(dmed.values()):.2f} to {max(dmed.values()):.2f} s. The "
                       "point estimate is within the 1.5 s target of PR-01 on " + (join(under) if under else "no set") +
@@ -901,8 +922,10 @@ def section9(doc):
                       "PR-04 on the test sets as they did on development data. They have a cost that development "
                       "data could not show: a stable draft needs two agreeing passes, as a commit does, so drafts and "
                       f"commits now appear almost together (median gap at most {gap:.2f} s). In this configuration a "
-                      "draft is a commit shown a moment early, not an early guess, and H3 holds for rewrites while the "
-                      "speed advantage of drafts is gone. On CER, " +
+                      "draft is a commit shown a moment early, not an early guess. H3 holds for rewrites on every set; "
+                      "its latency cost cannot be read from this run, because no test run shows drafts as decoded "
+                      "(the stable-drafts ablation in the full queue measures it). Whatever that cost is, PR-01 "
+                      f"is not met on {join(pr01_fail) or 'no set'} by the interval rule (Section 10.3). On CER, " +
                       (join(cer_ok) + (" meets" if len(cer_ok) == 1 else " meet") + " the 15% point target"
                        if cer_ok else "no set meets the 15% point target") +
                       "; Section 10.3 applies the interval rule.")
@@ -914,12 +937,20 @@ def section9(doc):
     pm = metrics("phantom-test")
     if pm:
         p = pm["poisson"]
+        ph = phantom_texts("phantom-test")
+        bare = sum(1 for t_ in ph if not re.search(r"\w", t_))
+        wordy = [t_ for t_ in ph if re.search(r"\w", t_)]
         para(doc, f"The pipeline produced {p['events']} phantom captions in {pm['hours']:.2f} h of non-speech test "
                   f"audio, {p['rate']:.1f} per hour (95% CI {p['ci95'][0]:.1f} to {p['ci95'][1]:.1f}; one-sided "
-                  f"upper bound {p['upper95_one_sided']:.1f}). By kind of sound: " +
-             ", ".join(f"{k} {n}" for k, n in pm.get("by_kind", {}).items()) +
-             f". Text was on screen {100 * pm['on_screen_share']:.2f}% of the time. PR-05 verdict: "
-             f"{pm['pr05_verdict']}.")
+                  f"upper bound {p['upper95_one_sided']:.1f}), and PR-05 is {pm['pr05_verdict']}. Text was on screen "
+                  f"{100 * pm['on_screen_share']:.2f}% of the time. " +
+                  (f"{bare} of the {p['events']} captions are a lone full stop with no word, a cleaner defect: "
+                   "a caption made only of punctuation should never be shown (issue I-20, fixed after these runs). "
+                   if bare else "") +
+                  (f"The other {len(wordy)} are short words or sounds (" + "، ".join(w.rstrip('.') for w in wordy) +
+                   "); the corpus labels the source clips as noise or music, but some of them may contain human "
+                   "sounds, which only listening can settle. " if wordy else "") +
+                  f"Counting only word captions gives {len(wordy)} in {pm['hours']:.1f} h, still above the target of one per hour.")
     else:
         para(doc, "Pending. The non-speech test run had not finished at the time of writing.")
 
@@ -945,9 +976,12 @@ def section9(doc):
               "No difference is separated from zero") +
              (f", while on {join(ns)} the interval includes zero" if ns else "") + ". " +
              "The offline decoder sees each utterance whole, while the streaming pipeline commits words from "
-             "partial buffers; this report does not separate the causes of the extra errors. " +
-             (f"H2 holds on {join(small)}, where the cost stays within about a point" if small else "") +
-             (f", and does not hold on {join(large)}." if large else "."))
+             "partial buffers; this report does not separate the causes of the extra errors. No margin for "
+             "\"little\" was set in advance, so H2 is not tested formally: the cost is clear but small on " +
+             (join([lab for lab, d, lo, hi in q if lo > 0 and d <= 1.5]) or "no set") +
+             ", clear and larger on " + (join(large) if large else "no set") +
+             (f", and on {join(ns)} the intervals include zero but allow up to about "
+              f"{max(hi for lab, d, lo, hi in q if lab in ns):.0f} points." if ns else "."))
     else:
         para(doc, "The offline-versus-streaming comparison (H2) waits for the streaming test run.")
     dg = dg_run()
@@ -995,7 +1029,7 @@ def section9(doc):
                 rows.append([LABEL[s], pc(ucer(f)), pc(ucer(a))])
         t = table(doc, "CER (%) with and without the loop guard (10 minutes per set).",
                   ["Test set", "Loop guard on", "Loop guard off"], rows,
-                  "Descriptive only; differences smaller than run-to-run variation cannot be interpreted.")
+                  "Descriptive only; run-to-run variation was not measured (the replay runs are in the full queue).")
         diffs = {s: (ucer(am["sets"][s]) - ucer(fm["sets"][s])) for s in SETS
                  if s in (am.get("sets") or {}) and s in (fm.get("sets") or {})}
         big = max(diffs, key=lambda k: abs(diffs[k])) if diffs else None
@@ -1026,8 +1060,9 @@ def section9(doc):
                   f"zero in favour of the dialect checkpoint on {join(sig)}" +
              (f", and in favour of stock Whisper on {join(worse)}" if worse else "") +
              f". The sign-flip tests agree in every case, and all five differences stay significant after Holm's "
-             f"correction (largest adjusted p = {holm_max:.3f}). Cluster intervals are wider than utterance intervals on "
-             "Casablanca, where utterances from the same video are correlated, and the verdicts use the wider ones.")
+             f"correction (largest adjusted p = {holm_max:.3f}). On Casablanca most clusters hold a single "
+             "utterance, so cluster and utterance intervals nearly coincide (Section 8.6); the PR-03 verdicts use "
+             "the cluster intervals.")
     if fm:
         para(doc, "Streaming intervals come from the block bootstrap within sessions (Section 8.6) and feed the "
                   "acceptance verdicts in Section 10.3.")
@@ -1045,11 +1080,20 @@ def section9(doc):
                   "interval for short buffers and overruns it slightly for long ones.")
     cm = metrics("capacity")
     if cm:
-        rows = [[n, p["draft_latency_s"]["median"], p["draft_latency_s"]["p95"], pc(p["cer"]),
-                 "yes" if p["meets_pr01"] else "no"] for n, p in cm.get("by_n", {}).items()]
+        def rule(p_):
+            bb_ = p_.get("block_bootstrap") or {}
+            a = (bb_.get("share_draft_gt_1_5") or {}).get("ci95")
+            b = (bb_.get("share_draft_gt_2_5") or {}).get("ci95")
+            if not (a and b):
+                return "–"
+            va, vb = verdict(a[0], a[1], 0.5), verdict(b[0], b[1], 0.05)
+            return "met" if va == vb == "met" else "not met" if "not met" in (va, vb) else "inconclusive"
+        rows = [[n, p["draft_latency_s"]["median"], p["draft_latency_s"]["p95"],
+                 "yes" if p["meets_pr01"] else "no", rule(p)] for n, p in cm.get("by_n", {}).items()]
         t = table(doc, "Concurrent streams on the M4 Pro (Egyptian sessions).",
-                  ["Streams", "Draft median s", "Draft p95 s", "CER %", "Meets PR-01"], rows,
-                  "The Mac decodes streams one after another; PR-06 is defined on an L4 and is not judged here.")
+                  ["Streams", "Draft median s", "Draft p95 s", "PR-01, point rule", "PR-01, interval rule"], rows,
+                  "The Mac decodes streams one after another; PR-06 is defined on an L4 and is not judged here. "
+                  "CER is left out because one stream and two streams replay different audio.")
         bn = cm.get("by_n", {})
         one, two = bn.get("1"), bn.get("2")
         txt = f"Table {t} shows how latency grows when streams share the single decoding worker on the Mac. "
@@ -1060,8 +1104,9 @@ def section9(doc):
                     f"{two['draft_latency_s']['median']:.2f} s and {two['draft_latency_s']['p95']:.2f} s, because each "
                     f"stream now gets fewer decoding passes ({one.get('passes_per_stream_min', 0):.0f} against "
                     f"{two.get('passes_per_stream_min', 0):.0f} per stream-minute). " +
-                    ("By the point rule no stream count meets PR-01 on the Mac: even one stream misses the 2.5 s "
-                     "tail on this session, as the Egyptian test set did. " if not cm.get("capacity_meeting_pr01") else
+                    ("By the point rule no stream count meets PR-01 on the Mac, because even one stream misses the "
+                     "2.5 s tail on this short session; by the registered interval rule one stream is inconclusive "
+                     "and two streams fail. " if not cm.get("capacity_meeting_pr01") else
                      f"By the point rule the Mac serves {cm['capacity_meeting_pr01']} stream(s) within PR-01. "))
         txt += ("The L4 figure that PR-06 asks for needs batched decoding on the GPU, where several buffers share one "
                 "encoder pass, and remains open.")
@@ -1080,15 +1125,19 @@ def section9(doc):
                    ["Speaker dialect", "Utterances", "Stock CER %", "Dialect CER %"],
                    [[names.get(r["dialect"], r["dialect"]), r["n"], pc(r["stock_cer"]), pc(r["dialect_cer"])]
                     for r in sd])
-        best = max(sd, key=lambda r: r["stock_cer"] - r["dialect_cer"])
+        labelled = [r for r in sd if r["dialect"] not in ("Unknown",) and not r["dialect"].startswith("More than 1")]
+        best = max(labelled or sd, key=lambda r: r["stock_cer"] - r["dialect_cer"])
         hardest = max(sd, key=lambda r: r["dialect_cer"])
+        multi = next((r for r in sd if r["dialect"].startswith("More than 1")), None)
         para(doc, f"Table {t1} breaks the SADA result down by the speaker dialect in the corpus labels. The dialect "
-                  "checkpoint helps every group, most on "
+                  "checkpoint helps every group; among the named dialects it helps most on "
                   f"{names.get(best['dialect'], best['dialect'])} speech ({pc(best['stock_cer'])}% to "
-                  f"{pc(best['dialect_cer'])}%). The hardest group is "
-                  f"{names.get(hardest['dialect'], hardest['dialect']).lower()} "
-                  f"({pc(hardest['dialect_cer'])}%), which is closer to a TikTok LIVE session with guests than any "
-                  "single-speaker clip.")
+                  f"{pc(best['dialect_cer'])}%). The hardest group is speech "
+                  + ("with no dialect label" if hardest["dialect"] == "Unknown" else
+                     f"labelled {names.get(hardest['dialect'], hardest['dialect'])}") +
+                  f" ({pc(hardest['dialect_cer'])}%)" +
+                  (f"; utterances with more than one speaker, the closest to a TikTok LIVE session with guests, "
+                   f"come next ({pc(multi['dialect_cer'])}%)." if multi and multi is not hardest else "."))
         et = ea["error_types"]
         rows, shares = [], []
         for s_ in SETS:
@@ -1106,7 +1155,7 @@ def section9(doc):
                   "or inventing words.")
         ex = ea["examples"]
         t3 = table(doc, "Representative errors of the dialect checkpoint: for each test set, the 3- to 15-word "
-                        "utterance whose CER is closest to the set's pooled CER (selection rule fixed in advance).",
+                        "utterance whose CER is closest to the set's pooled CER (rule fixed before any example was read).",
                    ["Test set", "Reference", "Dialect checkpoint output", "CER %"],
                    [[LABEL[e["set"]], e["ref"], e["dialect_hyp"], pc(e["dialect_cer"])] for e in ex])
         # The sentence below describes the examples the fixed rule selects from the current offline runs
@@ -1131,7 +1180,8 @@ def section10(doc):
     if fm:
         flags = [v.get("valid") for s, v in (fm.get("sets") or {}).items() if s in SETS]
         valid = bool(flags) and all(flags)
-    para(doc, "Validation used data that played no part in choosing the configuration. Tuning ran on the "
+    para(doc, "Validation used data that played no part in choosing the configuration, apart from the "
+              "pre-freeze offline exposure described in Section 4.6. Tuning ran on the "
               "development sets and the non-speech tuning half; the configuration was then frozen in "
               "configs/final.yaml and committed, and only after that did the test runs start. Verdicts follow rules fixed before the test runs, and a text-overlap "
               "check found no test reference among the checkpoint's training transcripts. Each run carries "
@@ -1149,17 +1199,18 @@ def section10(doc):
     if vad:
         mus = [r["triggers_per_hour"]["music"] for r in vad["rows"]]
         bk = (pm or {}).get("by_kind") or {}
-        test_txt = ("On the test half the picture is less clean: " +
-                    join([f"{n} from {k.replace('roomtone', 'room tone')}" for k, n in bk.items() if n]) +
-                    ", so noise is not safe either, though the counts are small. ") if any(bk.values()) else ""
+        test_txt = ("On the test half the picture is less clean: by the corpus labels " +
+                    join([f"{n} came from {k.replace('roomtone', 'room tone')}" for k, n in bk.items() if n]) +
+                    " (two of the music ones are bare full stops, Section 9.2.3), so noise is not safe either, "
+                    "though the counts are small. ") if any(bk.values()) else ""
         para(doc, "On the tuning half, noise and room tone produced no phantom captions and instrumental music "
                   "produced them all. " + test_txt + "Raising the VAD threshold from "
                   f"{vad['rows'][0]['threshold']} to {vad['rows'][-1]['threshold']} still leaves {min(mus):.0f} or "
                   "more music detections per hour (Section 9.2.1). Game soundtracks and background music are "
-                  "common on TikTok LIVE, so music is the condition most likely to produce phantom captions in use.")
+                  "common on TikTok LIVE, and music produced every phantom caption on the tuning half, but the "
+                  "test half is too small to rank the kinds of sound.")
     para(doc, "Of the four draft-display variants tried on development data, only stable drafts met PR-04. The loop-guard ablation and the concurrent-stream test (Sections 9.4 and 9.6) probe the "
-              "remaining two failure modes, runaway repetition and load. For statistical sensitivity, Table "
-              f"{REF.get('offline', '18')} reports utterance-level and cluster-level intervals side by side.")
+              "remaining two failure modes, runaway repetition and load.")
     h2(doc, "10.3. Acceptance criteria")
     rows = []
     if fm:

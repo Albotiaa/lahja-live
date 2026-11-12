@@ -227,3 +227,10 @@ utterances) and MSA dev have none.
   by a stable-drafts ablation (`draft_min_passes: 1`), since the final
   configuration has no hold-back. Run selection matches run names exactly
   (a prefix match would mix `stream-final` with `stream-final-full`).
+- C18 After the deadline runs, the cleaner drops words made only of
+  punctuation (I-20: two bare full stops counted as phantom captions). The
+  full runs (`*-full`, replays, ablations in `scripts/queue_final.sh`) use
+  this cleaner; the deadline runs (C17) did not. Report both, labelled. H3
+  keeps its original wording ("at a small latency cost"); a rewording made
+  while `stream-final` was running was reverted. The latency cost of stable
+  drafts is measured by `stream-abl-nostable` in the full queue.
