@@ -152,10 +152,17 @@ class LatencyResult:
         }
 
 
-def word_latency(tl: Timeline, ref_words: list[str], ref_ends: list[float]) -> LatencyResult:
-    """Latency per reference word that has a matching committed caption word."""
-    if len(ref_words) != len(ref_ends):
-        raise ValueError("ref_words and ref_ends differ in length")
+def word_latency(tl: Timeline, ref_words: list[str], ref_ends: list[float],
+                 ref_ok: list[bool] | None = None) -> LatencyResult:
+    """Latency per reference word that has a matching committed caption word.
+
+    `ref_ok` marks reference words whose forced-aligned time is trusted; the
+    others still take part in matching (so the alignment stays anchored) but
+    contribute no latency value and do not count as reference words.
+    """
+    if len(ref_words) != len(ref_ends) or (ref_ok is not None and len(ref_ok) != len(ref_words)):
+        raise ValueError("ref_words, ref_ends and ref_ok differ in length")
+    ok = ref_ok if ref_ok is not None else [True] * len(ref_words)
     hyp_keys = [for_scoring(w) for w in tl.final]
     ref_keys = [for_scoring(w) for w in ref_words]
     draft, commit = [], []
@@ -165,6 +172,8 @@ def word_latency(tl: Timeline, ref_words: list[str], ref_ends: list[float]) -> L
         n = min(op.src_end - op.src_start, op.dest_end - op.dest_start)
         for i in range(n):
             r, h = op.src_start + i, op.dest_start + i
+            if not ok[r]:
+                continue
             draft.append(tl.first_shown[h] - ref_ends[r])
             commit.append(tl.committed_at[h] - ref_ends[r])
-    return LatencyResult(draft, commit, len(draft), len(ref_words))
+    return LatencyResult(draft, commit, len(draft), sum(ok))

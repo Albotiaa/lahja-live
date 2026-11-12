@@ -1,0 +1,86 @@
+{
+  "system": "offline-dialect",
+  "model": "models/mlx/turbo-dialectal-v2",
+  "sets": {
+    "gulf_sada22": {
+      "utterances": 639,
+      "scored": 639,
+      "failures": [],
+      "audio_min": 60.0,
+      "cer": 0.2232,
+      "wer": 0.453,
+      "cer_ci95_utterance_bootstrap": [
+        0.1901,
+        0.2626
+      ],
+      "cer_mean_per_utterance": 0.3637,
+      "no_speech_skips": 0,
+      "loops_cr_gt_2.4": 8,
+      "rtf": 0.0815
+    },
+    "gulf_casablanca_uae": {
+      "utterances": 813,
+      "scored": 813,
+      "failures": [],
+      "audio_min": 56.0,
+      "cer": 0.1531,
+      "wer": 0.4666,
+      "cer_ci95_utterance_bootstrap": [
+        0.1432,
+        0.1646
+      ],
+      "cer_mean_per_utterance": 0.1741,
+      "no_speech_skips": 0,
+      "loops_cr_gt_2.4": 1,
+      "rtf": 0.1095
+    },
+    "egy_casablanca": {
+      "utterances": 834,
+      "scored": 834,
+      "failures": [],
+      "audio_min": 60.0,
+      "cer": 0.2118,
+      "wer": 0.5087,
+      "cer_ci95_utterance_bootstrap": [
+        0.1923,
+        0.2355
+      ],
+      "cer_mean_per_utterance": 0.3665,
+      "no_speech_skips": 0,
+      "loops_cr_gt_2.4": 8,
+      "rtf": 0.1021
+    },
+    "msa_fleurs": {
+      "utterances": 327,
+      "scored": 327,
+      "failures": [],
+      "audio_min": 60.0,
+      "cer": 0.0352,
+      "wer": 0.1195,
+      "cer_ci95_utterance_bootstrap": [
+        0.0295,
+        0.0411
+      ],
+      "cer_mean_per_utterance": 0.0367,
+      "no_speech_skips": 0,
+      "loops_cr_gt_2.4": 0,
+      "rtf": 0.0448
+    },
+    "cs_mixat_tri": {
+      "utterances": 138,
+      "scored": 138,
+      "failures": [],
+      "audio_min": 30.2,
+      "cer": 0.104,
+      "wer": 0.2326,
+      "cer_ci95_utterance_bootstrap": [
+        0.0889,
+        0.1194
+      ],
+      "cer_mean_per_utterance": 0.1042,
+      "no_speech_skips": 0,
+      "loops_cr_gt_2.4": 0,
+      "rtf": 0.0445
+    }
+  }
+}

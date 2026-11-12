@@ -20,8 +20,10 @@ from lahja.words import Word
 
 # A hypothesis word that starts this long before the end of the last
 # committed word is treated as a re-decoding of committed audio.
-_OVERLAP_TOLERANCE_S = 0.1
 _MAX_NGRAM_OVERLAP = 5
+# A head word repeating the committed tail counts as a re-decoding only if it
+# starts this close to the committed boundary; later repeats are real speech.
+_OVERLAP_WINDOW_S = 0.3
 
 
 def _key(w: Word) -> str:
@@ -35,6 +37,7 @@ class LocalAgreement:
         self.n = n
         self.committed: list[Word] = []
         self._history: deque[list[Word]] = deque(maxlen=n - 1)
+        self._fresh = True   # no committed audio in the current buffer (start, or just after a flush)
 
     @property
     def last_committed_end(self) -> float:
@@ -42,15 +45,22 @@ class LocalAgreement:
 
     def _uncommitted(self, hyp: list[Word]) -> list[Word]:
         """Drop the part of a hypothesis that re-decodes committed audio."""
-        if not self.committed:
+        if not self.committed or self._fresh:
+            # After a flush the next buffer holds only new audio (it starts at the
+            # next VAD onset), so nothing in it can be a re-decoding.
             return list(hyp)
-        cut = self.last_committed_end - _OVERLAP_TOLERANCE_S
-        new = [w for w in hyp if w.start > cut]
+        # Word times are approximate: a word belongs to committed audio when its
+        # midpoint lies before the committed boundary.
+        boundary = self.last_committed_end
+        new = [w for w in hyp if (w.start + w.end) / 2 > boundary]
         # Word times from Whisper are approximate, so a committed word can
         # reappear at the head of the new part. Remove the longest n-gram that
         # repeats the tail of the committed words.
         tail = [_key(w) for w in self.committed[-_MAX_NGRAM_OVERLAP:]]
-        head = [_key(w) for w in new[:_MAX_NGRAM_OVERLAP]]
+        # Only words starting close to the boundary can be re-decodings; a word
+        # repeated later ("لا ... لا") is real speech and must be kept.
+        near = [w for w in new[:_MAX_NGRAM_OVERLAP] if w.start <= self.last_committed_end + _OVERLAP_WINDOW_S]
+        head = [_key(w) for w in near]
         for size in range(min(len(tail), len(head)), 0, -1):
             if tail[-size:] == head[:size]:
                 return new[size:]
@@ -70,6 +80,8 @@ class LocalAgreement:
         newly = new[:agreed]
         drafts = new[agreed:]
         self.committed.extend(newly)
+        if newly:
+            self._fresh = False
         # Earlier hypotheses are re-based on the new committed boundary.
         self._history = deque(
             ([w for w in h[agreed:]] for h in self._history), maxlen=self.n - 1
@@ -88,4 +100,5 @@ class LocalAgreement:
         )
         self.committed.extend(pending)
         self._history.clear()
+        self._fresh = True
         return pending

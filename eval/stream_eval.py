@@ -36,32 +36,55 @@ from eval.sessions import build_sessions
 from lahja import config as C
 
 
+# Reference word times are trusted for latency only if the forced alignment
+# was confident and plausible. Rule fixed before any streaming result existed
+# (about 4% of words fail it on the Gulf and Egyptian sets).
+MIN_ALIGN_SCORE = -4.0
+MAX_WORD_S = 2.0
+
+
+def trusted(w: dict) -> bool:
+    return w.get("score", 0.0) >= MIN_ALIGN_SCORE and (w["end"] - w["start"]) <= MAX_WORD_S
+
+
 def score_session(sess: dict, res) -> dict:
     ref_text = " ".join(u["text"] for u in sess["utterances"])
     hyp_text = res.committed_text()
     ec = ErrorCounts()
     ec.add(ref_text, hyp_text)
     tl = replay_timeline(res.updates())
-    ref_words, ref_ends, unaligned = [], [], 0
+    ref_words, ref_ends, ref_ok, unaligned = [], [], [], 0
     for u in sess["utterances"]:
         if u["words"]:
             ref_words += [w["text"] for w in u["words"]]
             ref_ends += [w["end"] for w in u["words"]]
+            ref_ok += [trusted(w) for w in u["words"]]
         else:
             unaligned += 1
-    lat = word_latency(tl, ref_words, ref_ends) if ref_words else None
+    lat = word_latency(tl, ref_words, ref_ends, ref_ok) if ref_words else None
     return {
         "session": sess["session"], "audio_s": sess["duration"], "utterances": len(sess["utterances"]),
-        "unaligned_utterances": unaligned,
+        "unaligned_utterances": unaligned, "untrusted_ref_words": ref_ok.count(False),
         "char_edits": ec.char_edits, "char_ref": ec.char_ref, "word_edits": ec.word_edits, "word_ref": ec.word_ref,
         "cer": round(ec.cer, 4), "wer": round(ec.wer, 4),
         "latency": lat.summary() if lat else None,
         "draft_lat": lat.draft if lat else [], "commit_lat": lat.commit if lat else [],
         "appeared": tl.appeared, "retracted": tl.retracted, "rewrite_share": round(tl.rewrite_share, 4),
-        "passes": res.summary.get("passes"), "errors": res.summary.get("errors"),
-        "dropped": res.summary.get("dropped"), "send_lag_max_s": round(res.send_lag_max_s, 3),
+        **integrity(res), "dropped": res.summary["dropped"], "send_lag_max_s": round(res.send_lag_max_s, 3),
         "hyp": hyp_text, "ref": ref_text,
     }
+
+
+INTEGRITY_KEYS = ("errors", "decode_failures", "dropped_finals", "undecoded_finals")
+
+
+def integrity(res) -> dict:
+    """Counts that must be zero for a session's numbers to be valid. Read
+    strictly: a missing key is an error, never a silent zero."""
+    s = res.summary
+    out = {"passes": s["passes"], **{k: s[k] for k in INTEGRITY_KEYS},
+           "no_speech_skips": s.get("no_speech_skips", 0), "hub_dropped": res.hub_dropped}
+    return out
 
 
 def pct(xs: list[float], q: float) -> float | None:
@@ -85,7 +108,10 @@ def pool(rows: list[dict]) -> dict:
         "commit_latency_s": {"median": round(statistics.median(c), 3) if c else None, "p95": pct(c, 0.95), "n": len(c)},
         "matched_share": round(len(c) / ref_words, 4) if ref_words else None,
         "rewrite_share": round(ret / app, 4) if app else None,
-        "passes": sum(r["passes"] or 0 for r in rows), "errors": sum(r["errors"] or 0 for r in rows),
+        "passes": sum(r["passes"] for r in rows),
+        **{k: sum(r[k] for r in rows) for k in (*INTEGRITY_KEYS, "no_speech_skips", "hub_dropped")},
+        "valid": all(r[k] == 0 for r in rows for k in (*INTEGRITY_KEYS, "hub_dropped"))
+                 and max(r["send_lag_max_s"] for r in rows) < 0.5,
         "send_lag_max_s": max(r["send_lag_max_s"] for r in rows),
         "unaligned_utterances": sum(r["unaligned_utterances"] for r in rows),
     }

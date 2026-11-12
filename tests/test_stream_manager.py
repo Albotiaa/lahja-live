@@ -103,3 +103,20 @@ def test_end_of_stream_closes_open_utterance():
     ups = run_jobs(sess, be)
     assert ups[-1].kind == "final"
     assert [w.text for w in sess.policy.committed] == ["w0", "w1"]
+
+
+def test_too_short_final_is_not_decoded_and_commits_drafts():
+    sess, be = make(min_audio_s=0.3)
+    feed(sess, tone(1.0))
+    run_jobs(sess, be)                  # one partial: drafts w0 w1
+    sess._queue_final(tone(0.1), sess.buf_start)
+    job = sess.next_job(1e9)
+    assert job.kind == "final" and len(job.audio) == 0
+    upd = sess.apply(job, [], 0.0)
+    assert [w.text for w in upd.commit] == ["w0", "w1"]
+
+
+def test_unknown_config_override_is_an_error():
+    import pytest
+    with pytest.raises(KeyError):
+        C.load(sets=["streaming.intervall_s=0.3"])

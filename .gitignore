@@ -20,3 +20,8 @@ results/runs/*/audio/
 *.mp3
 *.mp4
 *.flv
+
+# Logs (may contain request lines) and runtime state
+results/*.log
+results/runs/*/server.log
+results/live_logs/

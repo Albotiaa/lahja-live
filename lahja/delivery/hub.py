@@ -42,7 +42,9 @@ class Hub:
     def publish(self, token: str, msg: dict) -> None:
         kind = msg.get("type")
         if kind == "style":
-            self._style[token] = msg
+            # Stored without the dashboard's timestamp: a page that subscribes later
+            # must not report the age of an old change as style latency (PR-07).
+            self._style[token] = {k: v for k, v in msg.items() if k != "sent_ms"}
         elif kind == "update":
             prev = self._screen.get(token, {"commit": []})
             tail = (prev.get("commit", []) + msg.get("commit", []))[-40:]

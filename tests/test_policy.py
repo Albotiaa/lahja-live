@@ -71,3 +71,32 @@ def test_local_agreement_three_needs_three_passes():
     assert la.update(h)[0] == []
     assert la.update(h)[0] == []
     assert texts(la.update(h)[0]) == ["هلا"]
+
+
+def test_word_repeated_in_the_next_utterance_is_kept():
+    la = LocalAgreement()
+    la.update(ws(("تمام", 0.0, 0.4), ("شكرا", 0.4, 0.9)))
+    la.flush()
+    committed, drafts = la.update(ws(("شكرا", 5.0, 5.4), ("يا", 5.4, 5.6), ("شباب", 5.6, 6.0)))
+    assert texts(drafts) == ["شكرا", "يا", "شباب"]
+
+
+def test_word_repeated_later_in_the_same_utterance_is_kept():
+    la = LocalAgreement()
+    h = ws(("لا", 0.0, 0.3), ("لا", 0.9, 1.2), ("تروح", 1.2, 1.6))
+    la.update(ws(("لا", 0.0, 0.3)))
+    la.update(ws(("لا", 0.0, 0.3)))
+    assert texts(la.committed) == ["لا"]
+    _, drafts = la.update(h)
+    assert texts(drafts) == ["لا", "تروح"]
+
+
+def test_word_after_a_realigned_boundary_is_not_lost():
+    la = LocalAgreement()
+    la.update(ws(("أ", 0.5, 1.0), ("ب", 1.0, 1.3)))
+    la.update(ws(("أ", 0.5, 1.0)))          # commits أ only
+    assert texts(la.committed) == ["أ"]
+    h = ws(("أ", 0.5, 0.88), ("ب", 0.88, 1.3), ("ج", 1.3, 1.6))
+    la.update(h)
+    committed, _ = la.update(h)
+    assert texts(la.committed) == ["أ", "ب", "ج"]

@@ -33,7 +33,11 @@ def load(*overrides: str | Path, sets: list[str] | None = None) -> dict[str, Any
         node = cfg
         *parents, leaf = key.split(".")
         for p in parents:
-            node = node.setdefault(p, {})
+            if not isinstance(node.get(p), dict):
+                raise KeyError(f"unknown config section in override: {key}")
+            node = node[p]
+        if leaf not in node:
+            raise KeyError(f"unknown config key in override: {key} (typo? add it to configs/default.yaml)")
         node[leaf] = yaml.safe_load(raw)
     return cfg
 
