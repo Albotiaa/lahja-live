@@ -1,0 +1,7 @@
+# Hallucination block-list (FR-06). One phrase per line; a caption phrase is
+# dropped when its normalised words equal a line here.
+#
+# The published list (Baranski et al., ICASSP 2025) is English only, so the
+# Arabic list is mined from the *tuning* half of the non-speech set with
+# eval/mine_blocklist.py. Entries below were added by that script; each
+# comment gives how often the phrase appeared on non-speech audio.

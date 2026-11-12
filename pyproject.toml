@@ -1,0 +1,13 @@
+[project]
+name = "lahja-live"
+version = "0.1.0"
+description = "Real-time Arabic dialect captions for TikTok LIVE (AIN4312 course project)"
+requires-python = ">=3.11"
+readme = "README.md"
+
+[tool.setuptools.packages.find]
+include = ["lahja*", "eval*", "tools*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

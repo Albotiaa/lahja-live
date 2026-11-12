@@ -1,0 +1,22 @@
+# Course documents (kept locally, not versioned)
+*.pdf
+*.docx
+.DS_Store
+
+# Environment
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+.env
+
+# Large or licensed data: only manifests are tracked
+data/*
+!data/manifests/
+models/
+results/runs/*/audio/
+*.wav
+*.flac
+*.mp3
+*.mp4
+*.flv

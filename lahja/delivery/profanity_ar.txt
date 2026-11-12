@@ -1,0 +1,20 @@
+# Profanity list for the optional mask (FR-06). One word per line, any
+# spelling: entries are normalised (diacritics, alef forms, ta marbuta) before
+# matching, and common prefixes (و، ف، يا) are handled. Whole words only.
+# Streamers can extend this list.
+كس
+كسمك
+طيز
+زب
+زبي
+شرموط
+شرموطة
+قحبة
+منيوك
+متناك
+عرص
+خول
+نيك
+نيج
+خرا
+زق

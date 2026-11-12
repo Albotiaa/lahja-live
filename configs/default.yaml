@@ -1,0 +1,49 @@
+# Lahja Live default configuration. Every evaluation run copies the resolved
+# config into results/runs/<run_id>/config.yaml, so a run can be reproduced
+# from that file alone. Experiment files in configs/experiments/ override
+# only the keys they name.
+
+model:
+  backend: mlx                     # mlx (Mac, Metal) | faster_whisper (NVIDIA L4)
+  checkpoint: oddadmix/whisper-large-v3-turbo-arabic-dialectal-v2
+  mlx_path: models/mlx/turbo-dialectal-v2
+  ct2_path: models/ct2/turbo-dialectal-v2
+  language: ar                     # fixed: the model never switches to translation (FR-04)
+  max_tokens_per_pass: 160         # cap per decoding pass, stops runaway loops
+  # Cross-attention heads used for word timing, from the checkpoint's
+  # generation_config.json. Without them word times are silently wrong.
+  alignment_heads: [[2, 4], [2, 11], [3, 3], [3, 6], [3, 11], [3, 14]]
+
+audio:
+  sample_rate: 16000
+  frame_ms: 100                    # dashboard sends 100 ms PCM frames (FR-01)
+
+vad:
+  threshold: 0.5                   # Silero speech probability
+  min_silence_ms: 500              # a pause this long ends an utterance and flushes it
+  speech_pad_ms: 200               # audio kept either side of detected speech
+
+streaming:
+  policy: local_agreement          # local_agreement
+  agreement_n: 2                   # LocalAgreement-2 (FR-03)
+  interval_s: 0.5                  # re-decode interval; measured on each backend
+  max_buffer_s: 15.0               # trim to the last committed word beyond this
+  min_audio_s: 0.3                 # no decoding pass on less speech than this
+  prompt: vocabulary               # none | vocabulary  (FR-05)
+  prompt_max_tokens: 224
+
+cleaner:
+  min_word_prob: 0.0               # tuned on the non-speech tuning split only
+  blocklist: lahja/delivery/blocklist_ar.txt
+  profanity_mask: false
+  profanity_list: lahja/delivery/profanity_ar.txt
+
+overlay:
+  max_lines: 2
+  max_chars_per_line: 42
+  clear_after_silence_s: 3.0
+  draft_opacity: 0.6
+
+server:
+  host: 127.0.0.1
+  port: 8765

@@ -1,0 +1,403 @@
+{
+ "backend": "mlx",
+ "model": "models/mlx/turbo-dialectal-v2",
+ "machine": "arm64",
+ "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+ "time": "2026-11-12T12:29:40",
+ "manifest": "data/manifests/egy_casablanca.jsonl",
+ "summary": {
+  "1.0": {
+   "n": 10,
+   "median_s": 0.402,
+   "max_s": 0.43
+  },
+  "2.0": {
+   "n": 10,
+   "median_s": 0.411,
+   "max_s": 0.426
+  },
+  "4.0": {
+   "n": 10,
+   "median_s": 0.435,
+   "max_s": 0.473
+  },
+  "8.0": {
+   "n": 10,
+   "median_s": 0.488,
+   "max_s": 0.706
+  },
+  "12.0": {
+   "n": 10,
+   "median_s": 0.547,
+   "max_s": 0.714
+  },
+  "15.0": {
+   "n": 10,
+   "median_s": 0.615,
+   "max_s": 0.719
+  }
+ },
+ "timing_problems": [],
+ "rows": [
+  {
+   "id": "egy_casablanca-01000115",
+   "len_s": 1.0,
+   "seconds": 0.40140212496044114,
+   "n_words": 3
+  },
+  {
+   "id": "egy_casablanca-01000115",
+   "len_s": 2.0,
+   "seconds": 0.4144784999662079,
+   "n_words": 5
+  },
+  {
+   "id": "egy_casablanca-01000115",
+   "len_s": 4.0,
+   "seconds": 0.44709591701393947,
+   "n_words": 14
+  },
+  {
+   "id": "egy_casablanca-01000115",
+   "len_s": 8.0,
+   "seconds": 0.5243231250206009,
+   "n_words": 26
+  },
+  {
+   "id": "egy_casablanca-01000115",
+   "len_s": 12.0,
+   "seconds": 0.5869058749522083,
+   "n_words": 36
+  },
+  {
+   "id": "egy_casablanca-01000115",
+   "len_s": 15.0,
+   "seconds": 0.6620669169933535,
+   "n_words": 44
+  },
+  {
+   "id": "egy_casablanca-00000404",
+   "len_s": 1.0,
+   "seconds": 0.4300317090237513,
+   "n_words": 8
+  },
+  {
+   "id": "egy_casablanca-00000404",
+   "len_s": 2.0,
+   "seconds": 0.4263466250267811,
+   "n_words": 7
+  },
+  {
+   "id": "egy_casablanca-00000404",
+   "len_s": 4.0,
+   "seconds": 0.4731389589724131,
+   "n_words": 13
+  },
+  {
+   "id": "egy_casablanca-00000404",
+   "len_s": 8.0,
+   "seconds": 0.7061667500529438,
+   "n_words": 53
+  },
+  {
+   "id": "egy_casablanca-00000404",
+   "len_s": 12.0,
+   "seconds": 0.7140413750312291,
+   "n_words": 54
+  },
+  {
+   "id": "egy_casablanca-00000404",
+   "len_s": 15.0,
+   "seconds": 0.7191881660255603,
+   "n_words": 53
+  },
+  {
+   "id": "egy_casablanca-00000207",
+   "len_s": 1.0,
+   "seconds": 0.39163541700690985,
+   "n_words": 1
+  },
+  {
+   "id": "egy_casablanca-00000207",
+   "len_s": 2.0,
+   "seconds": 0.394774625019636,
+   "n_words": 2
+  },
+  {
+   "id": "egy_casablanca-00000207",
+   "len_s": 4.0,
+   "seconds": 0.4150892909965478,
+   "n_words": 4
+  },
+  {
+   "id": "egy_casablanca-00000207",
+   "len_s": 8.0,
+   "seconds": 0.46831541700521484,
+   "n_words": 12
+  },
+  {
+   "id": "egy_casablanca-00000207",
+   "len_s": 12.0,
+   "seconds": 0.5257878329721279,
+   "n_words": 24
+  },
+  {
+   "id": "egy_casablanca-00000207",
+   "len_s": 15.0,
+   "seconds": 0.5647203749977052,
+   "n_words": 31
+  },
+  {
+   "id": "egy_casablanca-01000106",
+   "len_s": 1.0,
+   "seconds": 0.39409625000553206,
+   "n_words": 2
+  },
+  {
+   "id": "egy_casablanca-01000106",
+   "len_s": 2.0,
+   "seconds": 0.39918804197805,
+   "n_words": 3
+  },
+  {
+   "id": "egy_casablanca-01000106",
+   "len_s": 4.0,
+   "seconds": 0.41483412496745586,
+   "n_words": 9
+  },
+  {
+   "id": "egy_casablanca-01000106",
+   "len_s": 8.0,
+   "seconds": 0.47590708296047524,
+   "n_words": 18
+  },
+  {
+   "id": "egy_casablanca-01000106",
+   "len_s": 12.0,
+   "seconds": 0.528086332953535,
+   "n_words": 26
+  },
+  {
+   "id": "egy_casablanca-01000106",
+   "len_s": 15.0,
+   "seconds": 0.5718078329809941,
+   "n_words": 35
+  },
+  {
+   "id": "egy_casablanca-01000384",
+   "len_s": 1.0,
+   "seconds": 0.4021866249968298,
+   "n_words": 2
+  },
+  {
+   "id": "egy_casablanca-01000384",
+   "len_s": 2.0,
+   "seconds": 0.4146465829689987,
+   "n_words": 6
+  },
+  {
+   "id": "egy_casablanca-01000384",
+   "len_s": 4.0,
+   "seconds": 0.4350207910174504,
+   "n_words": 10
+  },
+  {
+   "id": "egy_casablanca-01000384",
+   "len_s": 8.0,
+   "seconds": 0.48495662497589365,
+   "n_words": 19
+  },
+  {
+   "id": "egy_casablanca-01000384",
+   "len_s": 12.0,
+   "seconds": 0.5278734170133248,
+   "n_words": 26
+  },
+  {
+   "id": "egy_casablanca-01000384",
+   "len_s": 15.0,
+   "seconds": 0.5809070420218632,
+   "n_words": 34
+  },
+  {
+   "id": "egy_casablanca-00000367",
+   "len_s": 1.0,
+   "seconds": 0.4016681669745594,
+   "n_words": 3
+  },
+  {
+   "id": "egy_casablanca-00000367",
+   "len_s": 2.0,
+   "seconds": 0.40843004203634337,
+   "n_words": 4
+  },
+  {
+   "id": "egy_casablanca-00000367",
+   "len_s": 4.0,
+   "seconds": 0.43115095800021663,
+   "n_words": 7
+  },
+  {
+   "id": "egy_casablanca-00000367",
+   "len_s": 8.0,
+   "seconds": 0.4586346249561757,
+   "n_words": 14
+  },
+  {
+   "id": "egy_casablanca-00000367",
+   "len_s": 12.0,
+   "seconds": 0.514736958022695,
+   "n_words": 22
+  },
+  {
+   "id": "egy_casablanca-00000367",
+   "len_s": 15.0,
+   "seconds": 0.5458542910055257,
+   "n_words": 26
+  },
+  {
+   "id": "egy_casablanca-01000339",
+   "len_s": 1.0,
+   "seconds": 0.4023578339838423,
+   "n_words": 2
+  },
+  {
+   "id": "egy_casablanca-01000339",
+   "len_s": 2.0,
+   "seconds": 0.4070181669667363,
+   "n_words": 4
+  },
+  {
+   "id": "egy_casablanca-01000339",
+   "len_s": 4.0,
+   "seconds": 0.4354032080154866,
+   "n_words": 11
+  },
+  {
+   "id": "egy_casablanca-01000339",
+   "len_s": 8.0,
+   "seconds": 0.48357645800570026,
+   "n_words": 20
+  },
+  {
+   "id": "egy_casablanca-01000339",
+   "len_s": 12.0,
+   "seconds": 0.5488157920190133,
+   "n_words": 30
+  },
+  {
+   "id": "egy_casablanca-01000339",
+   "len_s": 15.0,
+   "seconds": 0.6008198329946026,
+   "n_words": 37
+  },
+  {
+   "id": "egy_casablanca-01000082",
+   "len_s": 1.0,
+   "seconds": 0.40274849999696016,
+   "n_words": 3
+  },
+  {
+   "id": "egy_casablanca-01000082",
+   "len_s": 2.0,
+   "seconds": 0.4050044169998728,
+   "n_words": 3
+  },
+  {
+   "id": "egy_casablanca-01000082",
+   "len_s": 4.0,
+   "seconds": 0.4275064580142498,
+   "n_words": 7
+  },
+  {
+   "id": "egy_casablanca-01000082",
+   "len_s": 8.0,
+   "seconds": 0.49270175001583993,
+   "n_words": 18
+  },
+  {
+   "id": "egy_casablanca-01000082",
+   "len_s": 12.0,
+   "seconds": 0.5677141250343993,
+   "n_words": 28
+  },
+  {
+   "id": "egy_casablanca-01000082",
+   "len_s": 15.0,
+   "seconds": 0.6441994999768212,
+   "n_words": 36
+  },
+  {
+   "id": "egy_casablanca-00000301",
+   "len_s": 1.0,
+   "seconds": 0.4057270420016721,
+   "n_words": 4
+  },
+  {
+   "id": "egy_casablanca-00000301",
+   "len_s": 2.0,
+   "seconds": 0.41642137500457466,
+   "n_words": 5
+  },
+  {
+   "id": "egy_casablanca-00000301",
+   "len_s": 4.0,
+   "seconds": 0.4384498330182396,
+   "n_words": 7
+  },
+  {
+   "id": "egy_casablanca-00000301",
+   "len_s": 8.0,
+   "seconds": 0.49047795799560845,
+   "n_words": 16
+  },
+  {
+   "id": "egy_casablanca-00000301",
+   "len_s": 12.0,
+   "seconds": 0.5447612919961102,
+   "n_words": 25
+  },
+  {
+   "id": "egy_casablanca-00000301",
+   "len_s": 15.0,
+   "seconds": 0.6299613330047578,
+   "n_words": 33
+  },
+  {
+   "id": "egy_casablanca-01000200",
+   "len_s": 1.0,
+   "seconds": 0.3965981249930337,
+   "n_words": 2
+  },
+  {
+   "id": "egy_casablanca-01000200",
+   "len_s": 2.0,
+   "seconds": 0.42269366595428437,
+   "n_words": 6
+  },
+  {
+   "id": "egy_casablanca-01000200",
+   "len_s": 4.0,
+   "seconds": 0.4528480420121923,
+   "n_words": 13
+  },
+  {
+   "id": "egy_casablanca-01000200",
+   "len_s": 8.0,
+   "seconds": 0.5284346670378,
+   "n_words": 24
+  },
+  {
+   "id": "egy_casablanca-01000200",
+   "len_s": 12.0,
+   "seconds": 0.5839425830054097,
+   "n_words": 32
+  },
+  {
+   "id": "egy_casablanca-01000200",
+   "len_s": 15.0,
+   "seconds": 0.6530148329911754,
+   "n_words": 42
+  }
+ ]
+}
