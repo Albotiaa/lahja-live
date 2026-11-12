@@ -26,7 +26,7 @@ def test_low_probability_words_are_dropped_and_counted(tmp_path):
 
 
 def test_blocklisted_phrase_is_removed_in_any_spelling(tmp_path):
-    c = cleaner(tmp_path, blocklist="# comment\nاشتركوا في القناة\n")
+    c = cleaner(tmp_path, blocklist="# comment\nاشتركوا في القناة\n", blocklist_mode="phrase")
     out = c.clean([w("يا"), w("شباب"), w("اشتركوا"), w("فى"), w("القناة")])   # alef maqsura spelling
     assert [x.text for x in out] == ["يا", "شباب"]
     out = c.clean([w("يا"), w("اشترِكوا"), w("في"), w("القناه")])  # diacritic + ta marbuta
@@ -52,13 +52,13 @@ def test_profanity_mask_only_when_enabled(tmp_path):
 
 
 def test_blocklisted_phrase_split_across_commit_and_drafts_is_caught(tmp_path):
-    c = cleaner(tmp_path, blocklist="اشتركوا في القناة\n")
+    c = cleaner(tmp_path, blocklist="اشتركوا في القناة\n", blocklist_mode="phrase")
     commit, drafts = c.clean_update([w("هلا"), w("اشتركوا"), w("في")], [w("القناة")])
     assert [x.text for x in commit] == ["هلا"] and drafts == []
 
 
 def test_blocklisted_phrase_split_across_updates_hides_the_rest(tmp_path):
-    c = cleaner(tmp_path, blocklist="اشتركوا في القناة\n")
+    c = cleaner(tmp_path, blocklist="اشتركوا في القناة\n", blocklist_mode="phrase")
     c.clean_update([w("اشتركوا")], [])            # already on screen, cannot be taken back
     commit, _ = c.clean_update([w("في"), w("القناة"), w("يا")], [])
     assert [x.text for x in commit] == ["يا"]
@@ -78,3 +78,20 @@ def test_missing_list_file_is_an_error(tmp_path):
     cfg["cleaner"]["blocklist"] = str(tmp_path / "nope.txt")
     with pytest.raises(FileNotFoundError):
         Cleaner(cfg)
+
+
+def test_utterance_mode_drops_a_listed_phrase_only_as_a_whole_utterance(tmp_path):
+    c = cleaner(tmp_path, blocklist="شنو\n", blocklist_mode="utterance")
+    # A phantom: the whole utterance is "شنو؟", shown neither as draft nor commit.
+    assert c.clean_update([], [w("شنو؟")]) == ([], [])
+    assert c.clean_update([w("شنو؟")], [], final=True) == ([], [])
+    assert c.dropped["blocklist"] == 1
+    # Real speech starting with the same word: held while ambiguous, then released.
+    commit, drafts = c.clean_update([w("شنو")], [])
+    assert commit == [] and drafts == []
+    commit, drafts = c.clean_update([w("تبي")], [w("اليوم")])
+    assert [x.text for x in commit] == ["شنو", "تبي"] and [x.text for x in drafts] == ["اليوم"]
+    c.clean_update([w("اليوم")], [], final=True)
+    # Inside a sentence it is never touched.
+    commit, _ = c.clean_update([w("قلت"), w("شنو"), w("صار")], [], final=True)
+    assert [x.text for x in commit] == ["قلت", "شنو", "صار"]

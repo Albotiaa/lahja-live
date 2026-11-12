@@ -41,6 +41,7 @@ streaming:
 cleaner:
   min_word_prob: 0.0               # tuned on the non-speech tuning split only
   blocklist: lahja/delivery/blocklist_ar.txt
+  blocklist_mode: utterance        # utterance: drop a listed phrase only as a whole utterance; phrase: anywhere
   profanity_mask: false
   profanity_list: lahja/delivery/profanity_ar.txt
 
