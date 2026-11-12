@@ -1,0 +1,33 @@
+{
+  "run_id": "20261112-134424-offline-dialect-dev-a7b6fa80",
+  "name": "offline-dialect-dev",
+  "started": "2026-11-12T13:44:24",
+  "config_sha1": "a7b6fa80",
+  "git": {
+    "commit": "2cd46bc6f84bacf70ab3293b7bcd8afe26ed155d",
+    "dirty": false
+  },
+  "hashes": {
+    "for_scoring": "ee5d6cdef853752e",
+    "metrics": "1802e0d098b0662b",
+    "default_config": "553b994cb0b13cd5",
+    "manifest:gulf_sada22_dev": "d2373e37936976b9",
+    "align:gulf_sada22_dev": "missing",
+    "manifest:egy_casablanca_dev": "4fdf7c0a4f722829",
+    "align:egy_casablanca_dev": "missing",
+    "manifest:msa_fleurs_dev": "99d37909c92718d4",
+    "align:msa_fleurs_dev": "missing"
+  },
+  "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "processor": "arm",
+    "python": "3.13.5"
+  },
+  "system": "offline dialect-dev",
+  "sets": [
+    "gulf_sada22_dev",
+    "egy_casablanca_dev",
+    "msa_fleurs_dev"
+  ],
+  "limit": null
+}

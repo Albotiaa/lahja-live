@@ -250,8 +250,9 @@ def main() -> None:
 
     require_clean(a.allow_dirty)
     cfg = C.load(*a.config, sets=a.set)
-    run_dir = new_run(f"stream-{a.name}", cfg, {"system": "lahja-streaming", "sets": a.sets,
-                                                 "minutes_per_set": a.minutes, "overrides": a.set})
+    run_dir = new_run(f"stream-{a.name}", cfg, {"system": "lahja-streaming", "sets": a.sets, "configs": a.config,
+                                                 "minutes_per_set": a.minutes, "session_min": a.session_min,
+                                                 "overrides": a.set})
     metrics = {"system": f"stream-{a.name}", "overrides": a.set, "sets": {}}
     all_rows = []
     with server(a.set, a.config, log_path=run_dir / "server.log") as base:

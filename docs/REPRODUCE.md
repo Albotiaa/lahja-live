@@ -29,16 +29,25 @@ make data
   per test set and 20 min per dev set. Manifests in `data/manifests/` list
   every utterance with its source row and licence; audio is not
   redistributed.
-- Non-speech set: 60 min tuning half and 60 min test half (noise, instrumental
-  music, synthetic room tone), split by source file.
+- Non-speech set: 60 min tuning half and 3 h test half (equal parts noise,
+  instrumental music, synthetic room tone), split by source file; no source
+  is in both halves.
 - Own recordings: consented creators only (`data/consent/creators.jsonl`,
   not in git), via `tools/record_live.py`, segmented and drafted by
   `tools/segment_recordings.py`, corrected in `tools/correct/`.
 
 ## 3. Runs
 
+Follow `docs/EVAL_PROTOCOL.md`. In order:
+
 ```bash
-make align baselines stream phantom
+make align baselines                     # reference word times; offline systems 1 and 2
+python -m eval.prepare_nonspeech --extend-test 60    # non-speech test half to 3 h
+python -m eval.leakage                   # text overlap with the checkpoint's training data
+./scripts/queue_tuning.sh                # development data only: dev streaming, hold-back, phantom tuning
+python -m eval.tune_cleaner --phantom-run <tune run> --speech-run <dev-h0 run> --write
+# write configs/final.yaml, commit, then:
+./scripts/queue_final.sh                 # test sets: final config, replays, phantom test, ablations, capacity
 ```
 
 Each run directory holds `config.yaml` (fully resolved), `run.json` (git
