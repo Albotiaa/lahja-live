@@ -55,10 +55,10 @@ MANUAL = [
 WAITING = [
     ("Deepgram API key (`.env`: `DEEPGRAM_API_KEY=...`) for the commercial comparison", "#9",
      lambda: (ROOT / ".env").exists() and "DEEPGRAM_API_KEY=" in (ROOT / ".env").read_text()),
-    ("Approve installing the TikTok LIVE recorder", "#7", lambda: (ROOT / "data" / "tools" / "recorder.json").exists()),
-    ("Consented creator handles and dialects", "#8", lambda: (ROOT / "data" / "consent" / "creators.jsonl").exists()),
-    ("Merge the open pull requests on GitHub (merge commits, in order)", "PRs", None),
-    ("Go-ahead and account for an NVIDIA L4 session", "#13", None),
+    ("Recorder installed (you approved it)", "#7", lambda: (ROOT / "data" / "tools" / "recorder.json").exists()),
+    ("Contact creators from data/consent/candidates.md and tell me who agreed (MANUAL.md step 2)", "#8",
+     lambda: (ROOT / "data" / "consent" / "creators.jsonl").exists()),
+    ("GPU account for the L4 session (MANUAL.md step 4)", "#13", None),
 ]
 
 
@@ -144,7 +144,7 @@ def build() -> str:
             lines.append("")
     lines += [f"**Machine time left (estimate): {fmt_min(total_left)}**", ""]
 
-    lines += ["## Waiting on you", ""]
+    lines += ["## Waiting on you (step-by-step instructions in MANUAL.md)", ""]
     for label, ref, done in WAITING:
         state = "✅ done" if done and done() else "⬜"
         lines.append(f"- {state} {label} ({ref})")

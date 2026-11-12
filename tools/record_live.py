@@ -64,6 +64,8 @@ def setup() -> None:
     req = next((p for p in [SRC / "requirements.txt", SRC / "src" / "requirements.txt"] if p.exists()), None)
     if req:
         subprocess.run([str(VENV / "bin" / "pip"), "install", "-q", "-r", str(req)], check=True)
+    elif (SRC / "pyproject.toml").exists():   # newer versions ship a pyproject only
+        subprocess.run([str(VENV / "bin" / "pip"), "install", "-q", str(SRC)], check=True)
     (TOOLS / "recorder.json").write_text(json.dumps({"repo": REPO, "commit": commit, "set_up": time.strftime("%Y-%m-%d")}, indent=1))
     print(f"recorder ready at {SRC.relative_to(ROOT)} @ {commit[:12]}")
 
