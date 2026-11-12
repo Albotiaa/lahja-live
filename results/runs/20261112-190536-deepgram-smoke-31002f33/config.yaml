@@ -1,0 +1,7 @@
+system: deepgram-nova-3
+endpoint: wss://api.deepgram.com/v1/listen
+language_mode: ar
+languages:
+  egy_casablanca_dev: ar
+interim_results: true
+endpointing_ms: 300

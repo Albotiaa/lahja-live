@@ -1,0 +1,6 @@
+{"seq": 1, "kind": "partial", "wall": 1794498266.810238, "stream_s": 238.5, "audio_end_s": 238.0, "decode_s": 0.5122, "no_speech_skip": false, "commit": [], "drafts": []}
+{"seq": 2, "kind": "final", "wall": 1794498267.197595, "stream_s": 238.9, "audio_end_s": 238.152, "decode_s": 0.3871, "no_speech_skip": false, "commit": [{"text": ".", "start": 237.688, "end": 237.78799999999998, "prob": 0.27685546875}], "drafts": []}
+{"seq": 3, "kind": "partial", "wall": 1794498416.6743329, "stream_s": 388.4, "audio_end_s": 387.9, "decode_s": 0.486, "no_speech_skip": false, "commit": [], "drafts": []}
+{"seq": 4, "kind": "partial", "wall": 1794498417.128942, "stream_s": 388.8, "audio_end_s": 388.4, "decode_s": 0.4031, "no_speech_skip": false, "commit": [], "drafts": []}
+{"seq": 5, "kind": "partial", "wall": 1794498417.63775, "stream_s": 389.3, "audio_end_s": 388.9, "decode_s": 0.4056, "no_speech_skip": false, "commit": [], "drafts": []}
+{"seq": 6, "kind": "final", "wall": 1794498418.090875, "stream_s": 389.8, "audio_end_s": 389.032, "decode_s": 0.4003, "no_speech_skip": false, "commit": [{"text": "أياني", "start": 387.576, "end": 388.036, "prob": 0.44873046875}, {"text": "بلوس.", "start": 388.036, "end": 388.856, "prob": 0.85498046875}], "drafts": []}

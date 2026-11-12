@@ -1,0 +1,5 @@
+{"type": "style", "preset": "boxed", "size": 1.0, "position": "middle", "t": null}
+{"type": "update", "seq": 1, "kind": "partial", "stream_s": 1.5, "audio_end_s": 1.0, "commit": [], "drafts": [], "t": 1.5768807079875842}
+{"type": "update", "seq": 2, "kind": "partial", "stream_s": 1.9, "audio_end_s": 1.5, "commit": [{"text": ".", "latin": false, "start": 0.632, "end": 0.992, "prob": 0.331}], "drafts": [], "t": 1.9613596659619361}
+{"type": "update", "seq": 3, "kind": "final", "stream_s": 2.3, "audio_end_s": 1.224, "commit": [], "drafts": [], "t": 2.343514790991321}
+{"type": "clear", "t": 4.3154992909985594}

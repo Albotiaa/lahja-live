@@ -23,6 +23,7 @@ from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
+from docx.oxml.ns import qn
 from docx.shared import Inches, Pt
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -202,6 +203,18 @@ def items(doc, entries):
         p.add_run(it)
 
 
+ARABIC = re.compile(r"[\u0600-\u06FF]")
+
+
+def _rtl(paragraph, run) -> None:
+    """Mark a paragraph and run as right-to-left so Word lays out Arabic text correctly."""
+    from docx.oxml import OxmlElement
+    ppr = paragraph._p.get_or_add_pPr()
+    if ppr.find(qn("w:bidi")) is None:
+        ppr.append(OxmlElement("w:bidi"))
+    run.font.rtl = True
+
+
 def table(doc, caption: str, header: list[str], rows: list[list], note: str | None = None):
     _table_no[0] += 1
     cap = doc.add_paragraph(f"Table {_table_no[0]}. {caption}", style="Normal")
@@ -221,6 +234,8 @@ def table(doc, caption: str, header: list[str], rows: list[list], note: str | No
             cells[i].text = ""
             r = cells[i].paragraphs[0].add_run(str(v))
             r.font.size = Pt(9)
+            if ARABIC.search(str(v)) and len(ARABIC.findall(str(v))) > len(str(v)) / 3:
+                _rtl(cells[i].paragraphs[0], r)
     if note:
         n = doc.add_paragraph(style="Normal")
         rr = n.add_run(note)
@@ -995,6 +1010,55 @@ def section9(doc):
         para(doc, "Capacity with concurrent streams: pending.")
     para(doc, "Style changes reached the overlay 19 and 23 ms after the click in a manual Chrome check of two "
               "changes, against the 1 s target of PR-07.")
+
+    ea = jtable("error_analysis.json")
+    if ea:
+        h2(doc, "9.7. Error analysis")
+        sd = ea["sada_by_dialect"]
+        names = {"More than 1 speaker اكثر من متحدث": "More than one speaker", "Unknown": "Not labelled"}
+        t1 = table(doc, "Offline CER (%) on SADA by speaker dialect (groups with at least 30 utterances).",
+                   ["Speaker dialect", "Utterances", "Stock CER %", "Dialect CER %"],
+                   [[names.get(r["dialect"], r["dialect"]), r["n"], pc(r["stock_cer"]), pc(r["dialect_cer"])]
+                    for r in sd])
+        best = max(sd, key=lambda r: r["stock_cer"] - r["dialect_cer"])
+        hardest = max(sd, key=lambda r: r["dialect_cer"])
+        para(doc, f"Table {t1} breaks the SADA result down by the speaker dialect in the corpus labels. The dialect "
+                  "checkpoint helps every group, most on "
+                  f"{names.get(best['dialect'], best['dialect'])} speech ({pc(best['stock_cer'])}% to "
+                  f"{pc(best['dialect_cer'])}%). The hardest group is "
+                  f"{names.get(hardest['dialect'], hardest['dialect']).lower()} "
+                  f"({pc(hardest['dialect_cer'])}%), which is closer to a TikTok LIVE session with guests than any "
+                  "single-speaker clip.")
+        et = ea["error_types"]
+        rows, shares = [], []
+        for s_ in SETS:
+            c = et.get(s_)
+            if not c:
+                continue
+            tot = c["replace"] + c["delete"] + c["insert"]
+            shares.append(c["replace"] / tot)
+            rows.append([LABEL[s_], c["ref_words"], f"{100 * c['replace'] / tot:.0f}", f"{100 * c['delete'] / tot:.0f}",
+                         f"{100 * c['insert'] / tot:.0f}"])
+        t2 = table(doc, "Word errors of the dialect checkpoint (offline) by type, as a share of all word errors.",
+                   ["Test set", "Reference words", "Substitutions %", "Deletions %", "Insertions %"], rows)
+        para(doc, f"Most errors are substitutions ({100 * min(shares):.0f} to {100 * max(shares):.0f}% of word "
+                  f"errors, Table {t2}): the model hears a word and writes a different one, rather than dropping "
+                  "or inventing words.")
+        ex = ea["examples"]
+        t3 = table(doc, "Representative errors of the dialect checkpoint: for each test set, the 3- to 15-word "
+                        "utterance whose CER is closest to the set's pooled CER (selection rule fixed in advance).",
+                   ["Test set", "Reference", "Dialect checkpoint output", "CER %"],
+                   [[LABEL[e["set"]], e["ref"], e["dialect_hyp"], pc(e["dialect_cer"])] for e in ex])
+        # The sentence below describes the examples the fixed rule selects from the current offline runs
+        # (checked by reading them); re-read it if those runs change.
+        if True:
+            para(doc, f"Table {t3} shows the kind of errors behind these numbers. Some are real recognition "
+                      "errors, such as a word heard as a near neighbour with one consonant changed. Others are "
+                      "spelling conventions that CER counts as errors: Gulf forms written in their general Arabic "
+                      "spelling, merged or split particles, and in at least one case a misspelled reference that the "
+                      "model spelled correctly. Gulf and Egyptian Arabic have no fixed spelling, so part of the gap "
+                      "to the 15% target reflects the scoring rather than the recogniser. Section 4.5's normalisation "
+                      "removes only the differences that are safe for every dialect.")
 
 
 # ------------------------------------------------------------------ section 10

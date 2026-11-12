@@ -1,0 +1,7 @@
+{"type": "style", "preset": "boxed", "size": 1.0, "position": "middle", "t": null}
+{"type": "update", "seq": 1, "kind": "partial", "stream_s": 182.7, "audio_end_s": 182.2, "commit": [], "drafts": [], "t": 182.75173166702734}
+{"type": "update", "seq": 2, "kind": "final", "stream_s": 183.1, "audio_end_s": 182.344, "commit": [{"text": "اه.", "latin": false, "start": 181.816, "end": 182.096, "prob": 0.79}], "drafts": [], "t": 183.139527500025}
+{"type": "update", "seq": 3, "kind": "partial", "stream_s": 184.7, "audio_end_s": 184.3, "commit": [], "drafts": [], "t": 184.72883858298883}
+{"type": "update", "seq": 4, "kind": "partial", "stream_s": 185.2, "audio_end_s": 184.8, "commit": [], "drafts": [], "t": 185.23180258303182}
+{"type": "update", "seq": 5, "kind": "final", "stream_s": 185.6, "audio_end_s": 184.84, "commit": [{"text": "امم.", "latin": false, "start": 183.96, "end": 184.5, "prob": 0.536}], "drafts": [], "t": 185.62414212501608}
+{"type": "clear", "t": 187.94874900003197}

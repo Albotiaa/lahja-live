@@ -1,0 +1,4 @@
+{"seq": 1, "kind": "partial", "wall": 1794495954.766757, "stream_s": 361.4, "audio_end_s": 360.9, "decode_s": 0.4938, "no_speech_skip": false, "commit": [], "drafts": []}
+{"seq": 2, "kind": "partial", "wall": 1794495955.2164428, "stream_s": 361.8, "audio_end_s": 361.4, "decode_s": 0.3983, "no_speech_skip": false, "commit": [], "drafts": []}
+{"seq": 3, "kind": "partial", "wall": 1794495955.722386, "stream_s": 362.3, "audio_end_s": 361.9, "decode_s": 0.4038, "no_speech_skip": false, "commit": [], "drafts": []}
+{"seq": 4, "kind": "final", "wall": 1794495956.107166, "stream_s": 362.7, "audio_end_s": 361.704, "decode_s": 0.3846, "no_speech_skip": false, "commit": [{"text": "شف.", "start": 360.568, "end": 361.628, "prob": 0.350830078125}], "drafts": []}

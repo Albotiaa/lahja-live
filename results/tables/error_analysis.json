@@ -1,0 +1,117 @@
+{
+ "source": {
+  "stock": "20261112-130143-offline-stock-40f0bbe7",
+  "dialect": "20261112-124021-offline-dialect-bbfcd911"
+ },
+ "sada_by_dialect": [
+  {
+   "dialect": "Najdi",
+   "n": 183,
+   "stock_cer": 0.3402,
+   "dialect_cer": 0.1681
+  },
+  {
+   "dialect": "Khaliji",
+   "n": 132,
+   "stock_cer": 0.5496,
+   "dialect_cer": 0.1919
+  },
+  {
+   "dialect": "More than 1 speaker اكثر من متحدث",
+   "n": 122,
+   "stock_cer": 0.4511,
+   "dialect_cer": 0.3003
+  },
+  {
+   "dialect": "Hijazi",
+   "n": 81,
+   "stock_cer": 0.3246,
+   "dialect_cer": 0.1455
+  },
+  {
+   "dialect": "Unknown",
+   "n": 77,
+   "stock_cer": 0.7443,
+   "dialect_cer": 0.3507
+  }
+ ],
+ "error_types": {
+  "gulf_sada22": {
+   "replace": 2302,
+   "delete": 554,
+   "insert": 767,
+   "ref_words": 7997
+  },
+  "gulf_casablanca_uae": {
+   "replace": 3022,
+   "delete": 649,
+   "insert": 323,
+   "ref_words": 8559
+  },
+  "egy_casablanca": {
+   "replace": 3537,
+   "delete": 884,
+   "insert": 660,
+   "ref_words": 9989
+  },
+  "msa_fleurs": {
+   "replace": 620,
+   "delete": 40,
+   "insert": 66,
+   "ref_words": 6076
+  },
+  "cs_mixat_tri": {
+   "replace": 661,
+   "delete": 91,
+   "insert": 78,
+   "ref_words": 3569
+  }
+ },
+ "examples": [
+  {
+   "set": "gulf_sada22",
+   "id": "gulf_sada22-00005784",
+   "ref": "قولي لي يا عمة اكيد كلامج راح يعجبني بس انت عاجبج حال سالم",
+   "dialect_hyp": "ڨوليلي يا عمي، أكيد كلامك راح يعجبني، بس إنتي عاد فشحالت أنا؟",
+   "stock_hyp": "قوليلي يا عمّة أكيد كلامك سيعجبني لكن هل تحلسانه؟",
+   "dialect_cer": 0.224,
+   "set_cer": 0.223
+  },
+  {
+   "set": "gulf_casablanca_uae",
+   "id": "gulf_casablanca_uae-00000172",
+   "ref": "إنزين بسألك، طرشت الأغراض بيت حميد سمبيج؟",
+   "dialect_hyp": "إنزيل بسألك، إضطراش الأغراض بيت حميد سنبيج؟",
+   "stock_hyp": "انزيل بسألك طراش لغراض بيت حميد سنبيج",
+   "dialect_cer": 0.154,
+   "set_cer": 0.153
+  },
+  {
+   "set": "egy_casablanca",
+   "id": "egy_casablanca-00000096",
+   "ref": "ايه ولا مالك عايز تقول ايه يا ولا؟",
+   "dialect_hyp": "إيه يا أولا؟ مالك؟ عايزتي تقول إيه يا أولا؟",
+   "stock_hyp": "يا أولا مالكيس تولي يا أولا",
+   "dialect_cer": 0.212,
+   "set_cer": 0.212
+  },
+  {
+   "set": "msa_fleurs",
+   "id": "msa_fleurs-00000264",
+   "ref": "تشمل الظواهر المناخية الإقليمية والموسمية الشديدة: العواصف الثلجية والجليدية والترابية.",
+   "dialect_hyp": "تشمل الظواهر المناخية الإقليمية والموسمية الشديدة، العواثف السلجية والجلدية والترابية.",
+   "stock_hyp": "تشمل الظواهر المناخية الإقليمية والموسمية الشديدة العواثف السلجية والجليدية والطرابية",
+   "dialect_cer": 0.035,
+   "set_cer": 0.035
+  },
+  {
+   "set": "cs_mixat_tri",
+   "id": "cs_mixat_tri-07000102",
+   "ref": "في بداية رحلة التشافي، بيكونوا وايد وايد وايد صعب اني اخالظ الناس الي أذوني",
+   "dialect_hyp": "ف بداية رحلة التشافي، بكون وايد وايد وايد صعب إني أخالط الناس اللي أذوني.",
+   "stock_hyp": "في بداية رحلة التشافي بيكونوا وايد وايد وايد صعب أني أخالض الناس اللي أذوني",
+   "dialect_cer": 0.081,
+   "set_cer": 0.104
+  }
+ ]
+}

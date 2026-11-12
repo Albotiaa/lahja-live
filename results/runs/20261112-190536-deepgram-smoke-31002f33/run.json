@@ -1,0 +1,28 @@
+{
+  "run_id": "20261112-190536-deepgram-smoke-31002f33",
+  "name": "deepgram-smoke",
+  "started": "2026-11-12T19:05:36",
+  "config_sha1": "31002f33",
+  "git": {
+    "commit": "2d14f06ba29f4f5e67cb4850db1f4518e058d066",
+    "dirty": false
+  },
+  "hashes": {
+    "for_scoring": "ee5d6cdef853752e",
+    "metrics": "1802e0d098b0662b",
+    "default_config": "784c6b5ba4707c02",
+    "manifest:egy_casablanca_dev": "4fdf7c0a4f722829",
+    "align:egy_casablanca_dev": "missing"
+  },
+  "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "processor": "arm",
+    "python": "3.13.5"
+  },
+  "system": "deepgram nova-3 streaming",
+  "sets": [
+    "egy_casablanca_dev"
+  ],
+  "minutes_per_set": 1.0,
+  "finished": "2026-11-12T19:07:00"
+}
