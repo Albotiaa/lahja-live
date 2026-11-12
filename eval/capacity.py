@@ -34,12 +34,13 @@ def main() -> None:
     ap.add_argument("--minutes", type=float, default=3.0, help="length of each concurrent session")
     ap.add_argument("--config", action="append", default=[])
     ap.add_argument("--set", action="append", default=[])
+    ap.add_argument("--name", default="capacity", help="run name (capacity-full for the full queue)")
     ap.add_argument("--allow-dirty", action="store_true", help="run from uncommitted code (not reportable)")
     a = ap.parse_args()
 
     require_clean(a.allow_dirty)
     cfg = C.load(*a.config, sets=a.set)
-    run_dir = new_run("capacity", cfg, {"system": "lahja-streaming", "set": a.set_id, "max_n": a.max_n, "overrides": a.set})
+    run_dir = new_run(a.name, cfg, {"system": "lahja-streaming", "set": a.set_id, "max_n": a.max_n, "overrides": a.set})
     paths = build_sessions(a.set_id, a.minutes * a.max_n, session_min=a.minutes)
     sessions = [json.loads(p.read_text(encoding="utf-8")) for p in paths][: a.max_n]
     results = {}

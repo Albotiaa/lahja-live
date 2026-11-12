@@ -1,0 +1,10 @@
+# Frozen configuration for the test-set runs (docs/EVAL_PROTOCOL.md, Tuning and C16).
+# Chosen on development data only: dev streaming runs stream-dev-h0/h03/h06/stable
+# and the phantom run on nonspeech_tune (results/runs/).
+streaming:
+  draft_min_passes: 2        # "stable drafts": rewrites 1-2% on dev vs 38% (hold-back 0), 15% (0.6 s)
+  draft_holdback_s: 0.0
+  loop_guard_max_repeats: 3
+cleaner:
+  min_word_prob: 0.0         # a threshold that cuts phantoms (0.7) removes 18% of real words (cap: 2%)
+  blocklist_mode: utterance  # mined "شنو" dropped only as a whole utterance

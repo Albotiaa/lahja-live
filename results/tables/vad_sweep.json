@@ -1,0 +1,59 @@
+{
+ "data": {
+  "nonspeech": "nonspeech_tune",
+  "speech": [
+   "gulf_sada22_dev-s00",
+   "gulf_sada22_dev-s01",
+   "egy_casablanca_dev-s00",
+   "egy_casablanca_dev-s01",
+   "msa_fleurs_dev-s00",
+   "msa_fleurs_dev-s01"
+  ]
+ },
+ "rows": [
+  {
+   "threshold": 0.5,
+   "triggers_per_hour": {
+    "noise": 17.9,
+    "music": 41.6,
+    "roomtone": 0.0
+   },
+   "speech_kept": 0.9375,
+   "utterances_missed": 2,
+   "utterances": 166
+  },
+  {
+   "threshold": 0.6,
+   "triggers_per_hour": {
+    "noise": 14.9,
+    "music": 35.7,
+    "roomtone": 0.0
+   },
+   "speech_kept": 0.9303,
+   "utterances_missed": 3,
+   "utterances": 166
+  },
+  {
+   "threshold": 0.7,
+   "triggers_per_hour": {
+    "noise": 8.9,
+    "music": 32.7,
+    "roomtone": 0.0
+   },
+   "speech_kept": 0.9241,
+   "utterances_missed": 4,
+   "utterances": 166
+  },
+  {
+   "threshold": 0.8,
+   "triggers_per_hour": {
+    "noise": 6.0,
+    "music": 23.8,
+    "roomtone": 0.0
+   },
+   "speech_kept": 0.917,
+   "utterances_missed": 5,
+   "utterances": 166
+  }
+ ]
+}

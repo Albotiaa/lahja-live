@@ -1,0 +1,11 @@
+{"type": "style", "preset": "boxed", "size": 1.0, "position": "middle", "t": null}
+{"type": "update", "seq": 1, "kind": "partial", "stream_s": 444.0, "audio_end_s": 443.5, "commit": [], "drafts": [{"text": "شنو؟", "latin": false, "start": 443.16, "end": 443.46, "prob": 0.616}], "t": 444.0174600830069}
+{"type": "update", "seq": 2, "kind": "partial", "stream_s": 444.4, "audio_end_s": 444.0, "commit": [], "drafts": [{"text": "شنوة؟", "latin": false, "start": 443.16, "end": 443.8, "prob": 0.61}], "t": 444.46576970798196}
+{"type": "update", "seq": 3, "kind": "final", "stream_s": 444.9, "audio_end_s": 444.136, "commit": [{"text": "ش", "latin": false, "start": 443.16, "end": 443.34, "prob": 0.912}], "drafts": [], "t": 444.9043624170008}
+{"type": "update", "seq": 4, "kind": "partial", "stream_s": 445.2, "audio_end_s": 444.9, "commit": [], "drafts": [{"text": "شنو؟", "latin": false, "start": 444.376, "end": 444.876, "prob": 0.642}], "t": 445.2971719169873}
+{"type": "update", "seq": 5, "kind": "partial", "stream_s": 445.8, "audio_end_s": 445.4, "commit": [], "drafts": [{"text": "شنوة؟", "latin": false, "start": 444.376, "end": 445.136, "prob": 0.653}], "t": 445.8603525829967}
+{"type": "update", "seq": 6, "kind": "final", "stream_s": 446.2, "audio_end_s": 445.096, "commit": [{"text": "شنو؟", "latin": false, "start": 444.376, "end": 445.036, "prob": 0.669}], "drafts": [], "t": 446.2588609170052}
+{"type": "update", "seq": 7, "kind": "partial", "stream_s": 446.6, "audio_end_s": 446.2, "commit": [], "drafts": [{"text": "ش", "latin": false, "start": 445.816, "end": 446.076, "prob": 0.862}], "t": 446.6430615420104}
+{"type": "update", "seq": 8, "kind": "partial", "stream_s": 447.1, "audio_end_s": 446.7, "commit": [], "drafts": [{"text": "شنو؟", "latin": false, "start": 445.816, "end": 446.596, "prob": 0.589}], "t": 447.1953214170062}
+{"type": "update", "seq": 9, "kind": "final", "stream_s": 447.5, "audio_end_s": 446.536, "commit": [{"text": "شنو؟", "latin": false, "start": 445.816, "end": 446.416, "prob": 0.616}], "drafts": [], "t": 447.58465295797214}
+{"type": "clear", "t": 449.6536366670043}

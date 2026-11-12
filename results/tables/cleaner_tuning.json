@@ -1,0 +1,116 @@
+{
+ "phantom_run": "20261112-151706-phantom-tune-946e9d00",
+ "speech_run": "20261112-134919-stream-dev-h0-a7b6fa80",
+ "hours": 0.49144166666666667,
+ "mined": [
+  [
+   "شنو",
+   3
+  ]
+ ],
+ "sweep": [
+  {
+   "blocklist": false,
+   "tau": 0.0,
+   "phantom_per_hour": 16.28,
+   "speech_words_removed": 0.0
+  },
+  {
+   "blocklist": false,
+   "tau": 0.1,
+   "phantom_per_hour": 16.28,
+   "speech_words_removed": 0.0
+  },
+  {
+   "blocklist": false,
+   "tau": 0.2,
+   "phantom_per_hour": 16.28,
+   "speech_words_removed": 0.0032
+  },
+  {
+   "blocklist": false,
+   "tau": 0.3,
+   "phantom_per_hour": 16.28,
+   "speech_words_removed": 0.013
+  },
+  {
+   "blocklist": false,
+   "tau": 0.4,
+   "phantom_per_hour": 16.28,
+   "speech_words_removed": 0.039
+  },
+  {
+   "blocklist": false,
+   "tau": 0.5,
+   "phantom_per_hour": 16.28,
+   "speech_words_removed": 0.0714
+  },
+  {
+   "blocklist": false,
+   "tau": 0.6,
+   "phantom_per_hour": 16.28,
+   "speech_words_removed": 0.1256
+  },
+  {
+   "blocklist": false,
+   "tau": 0.7,
+   "phantom_per_hour": 10.17,
+   "speech_words_removed": 0.1821
+  },
+  {
+   "blocklist": true,
+   "tau": 0.0,
+   "phantom_per_hour": 14.24,
+   "speech_words_removed": 0.0005
+  },
+  {
+   "blocklist": true,
+   "tau": 0.1,
+   "phantom_per_hour": 14.24,
+   "speech_words_removed": 0.0005
+  },
+  {
+   "blocklist": true,
+   "tau": 0.2,
+   "phantom_per_hour": 14.24,
+   "speech_words_removed": 0.0037
+  },
+  {
+   "blocklist": true,
+   "tau": 0.3,
+   "phantom_per_hour": 14.24,
+   "speech_words_removed": 0.0135
+  },
+  {
+   "blocklist": true,
+   "tau": 0.4,
+   "phantom_per_hour": 14.24,
+   "speech_words_removed": 0.0395
+  },
+  {
+   "blocklist": true,
+   "tau": 0.5,
+   "phantom_per_hour": 14.24,
+   "speech_words_removed": 0.0717
+  },
+  {
+   "blocklist": true,
+   "tau": 0.6,
+   "phantom_per_hour": 12.21,
+   "speech_words_removed": 0.1259
+  },
+  {
+   "blocklist": true,
+   "tau": 0.7,
+   "phantom_per_hour": 6.1,
+   "speech_words_removed": 0.1821
+  }
+ ],
+ "recommended": {
+  "blocklist": true,
+  "tau": 0.7,
+  "phantom_per_hour": 6.1,
+  "speech_words_removed": 0.1821
+ },
+ "meets_pr05_on_tuning": false
+}

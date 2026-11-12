@@ -5,3 +5,4 @@
 # Arabic list is mined from the *tuning* half of the non-speech set with
 # eval/mine_blocklist.py. Entries below were added by that script; each
 # comment gives how often the phrase appeared on non-speech audio.
+شنو    # seen 3x on nonspeech_tune (20261112-151706-phantom-tune-946e9d00)

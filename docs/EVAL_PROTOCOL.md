@@ -199,3 +199,31 @@ utterances) and MSA dev have none.
   same with 0.3 s hold-back, and "drafts off" (committed words only). Choice
   rule unchanged: the option meeting PR-04 on dev with the smallest draft
   latency, otherwise the best trade-off, stated as such.
+- C16 Configuration frozen in `configs/final.yaml` from development data only.
+  Draft display: stable drafts (`draft_min_passes: 2`, hold-back 0). It was
+  the only candidate run that met PR-04 on dev (rewrites 1.2% SADA dev, 1.3%
+  Egyptian dev, `stream-dev-stable`; hold-back 0/0.3/0.6 s: 38%/22%/15%).
+  "Stable drafts + 0.3 s" and "drafts off" were not run: each can only delay
+  drafts further, so neither can have a smaller draft latency, and the choice
+  rule picks the smallest latency among options meeting PR-04. Cleaner: no
+  word-probability threshold met PR-05 on the tuning half (best 6.1/h at 0.7,
+  removing 18% of real dev words). The rule in Tuning step 2 had no fallback;
+  the fallback adopted here, before any test run, caps real-word loss at 2%.
+  Within the cap every threshold gives the same phantom rate (14.2/h with the
+  block-list), so the threshold is 0. Block-list: "شنو", whole-utterance match
+  (mined on the even part, seen 3 times). VAD threshold stays 0.5
+  (`results/tables/vad_sweep.json`: no threshold up to 0.8 removes music
+  detections, and speech kept falls).
+- C17 Report deadline (issue #21). Before the course deadline a shortened set
+  of test runs is made with `configs/final.yaml` (`scripts/queue_deadline.sh`):
+  `stream-final` with the first 10 minutes per test set (sessions are built in
+  seeded order, so it is the opening of the 30-minute sample),
+  `phantom-test` on the first 60 minutes of `nonspeech_test`, the loop-guard
+  ablation (10 minutes per set, as specified), and capacity with 1 and 2
+  streams. These are the first valid runs of those names and are reported as
+  such, labelled as the deadline subset. The full runs follow under new names
+  (`stream-final-full`, 30 minutes per set; `phantom-test-full`, all 3 hours)
+  and are reported alongside, not instead. The hold-back ablation is replaced
+  by a stable-drafts ablation (`draft_min_passes: 1`), since the final
+  configuration has no hold-back. Run selection matches run names exactly
+  (a prefix match would mix `stream-final` with `stream-final-full`).

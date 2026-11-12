@@ -1,0 +1,51 @@
+{
+  "system": "offline-dialect-dev",
+  "model": "models/mlx/turbo-dialectal-v2",
+  "sets": {
+    "gulf_sada22_dev": {
+      "utterances": 233,
+      "scored": 233,
+      "failures": [],
+      "audio_min": 20.0,
+      "cer": 0.1647,
+      "wer": 0.3756,
+      "cer_ci95_utterance_bootstrap": [
+        0.1455,
+        0.1874
+      ],
+      "cer_mean_per_utterance": 0.2498,
+      "no_speech_skips": 0,
+      "loops_cr_gt_2.4": 0
+    },
+    "egy_casablanca_dev": {
+      "utterances": 303,
+      "scored": 303,
+      "failures": [],
+      "audio_min": 20.0,
+      "cer": 0.2362,
+      "wer": 0.5452,
+      "cer_ci95_utterance_bootstrap": [
+        0.2024,
+        0.2794
+      ],
+      "cer_mean_per_utterance": 0.3537,
+      "no_speech_skips": 0,
+      "loops_cr_gt_2.4": 3
+    },
+    "msa_fleurs_dev": {
+      "utterances": 114,
+      "scored": 114,
+      "failures": [],
+      "audio_min": 20.1,
+      "cer": 0.0332,
+      "wer": 0.1311,
+      "cer_ci95_utterance_bootstrap": [
+        0.0268,
+        0.0401
+      ],
+      "cer_mean_per_utterance": 0.0328,
+      "no_speech_skips": 0,
+      "loops_cr_gt_2.4": 0
+    }
+  }
+}

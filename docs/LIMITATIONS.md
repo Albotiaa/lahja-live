@@ -55,3 +55,30 @@ state them plainly. Each entry says what is limited, why, and what it affects.
 - **Vocabulary prompt.** The dialect checkpoint was fine-tuned without
   previous-text prompts, so the effect of the vocabulary prompt (FR-05) has
   to be measured, not assumed.
+
+## Evaluation process (found by the report fact-check, 12 Nov 2026)
+
+- **Pre-freeze use of test data.** Before the protocol freeze, both offline
+  baselines decoded all five test sets and Egyptian test clips were used for
+  decoder speed profiling (`results/spike/`). Only the streaming test runs
+  came after the freeze.
+- **Stock baseline from a dirty tree.** `offline-stock` (`20261112-130143`)
+  ran with uncommitted changes (`run.json`: `dirty: true`), and neither
+  offline run records hashes; both predate the clean-tree and hash rules.
+  Rerun from a clean tree after the streaming queue (`make` target to add).
+- **Cleaner fallback chosen after seeing the sweep.** The registered rule had
+  no answer (no threshold met PR-05 on the tuning half); the 2% real-word-loss
+  cap (C16) was added after the sweep was seen, before any test run. The
+  tuning-half rates rest on 8, 7 and 3 phantom captions in 0.49 h, mostly one
+  session and two music files.
+- **No latency on development data.** Dev sessions have no forced alignment,
+  so draft display was chosen on rewrites alone; the C15 choice rule
+  (smallest draft latency) could not be applied as written.
+- **Casablanca clusters.** Clustering uses the segment-id prefix as the source
+  recording; in the samples most clusters hold one utterance, so cluster and
+  utterance intervals nearly coincide. If the prefix is not the recording,
+  the Egyptian offline difference may be less certain than reported.
+- **Stable drafts and commits nearly coincide.** A stable draft needs two
+  agreeing passes, as a commit does, so draft and commit latency are close
+  (first test sessions: within 0.02 s). Drafts add little speed over
+  committed words in this configuration.
