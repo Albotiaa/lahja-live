@@ -33,6 +33,8 @@ streaming:
   min_audio_s: 0.3                 # no decoding pass on less speech than this
   draft_holdback_s: 0.0            # hide drafts ending this close to the buffer end (0 = report baseline)
   loop_guard_max_repeats: 3        # cut an n-gram repeated more than this in a row (0 = off)
+  show_drafts: true                # false = show committed words only
+  draft_min_passes: 1              # 2 = show a draft only after it appeared in two consecutive passes
   prompt: vocabulary               # none | vocabulary  (FR-05)
   prompt_max_tokens: 224
 

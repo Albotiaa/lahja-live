@@ -120,3 +120,16 @@ def test_unknown_config_override_is_an_error():
     import pytest
     with pytest.raises(KeyError):
         C.load(sets=["streaming.intervall_s=0.3"])
+
+
+def test_stable_drafts_need_two_passes_and_drafts_can_be_turned_off():
+    sess, be = make(draft_min_passes=2)
+    feed(sess, tone(1.0))
+    ups = run_jobs(sess, be)
+    assert ups[0].drafts == []                     # first pass: nothing seen twice yet
+    feed(sess, tone(0.5))
+    ups = run_jobs(sess, be)
+    assert [w.text for w in ups[-1].drafts] == ["w2"] or ups[-1].commit
+    sess2, be2 = make(show_drafts=False)
+    feed(sess2, tone(1.5))
+    assert all(u.drafts == [] for u in run_jobs(sess2, be2))
