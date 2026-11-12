@@ -66,6 +66,7 @@ class StreamSession:
         self.use_prompt = s.get("prompt", "vocabulary") == "vocabulary"
         self.prompt_max_tokens = int(s.get("prompt_max_tokens", 224))
         self.clear_after = float(cfg["overlay"]["clear_after_silence_s"])
+        self.draft_holdback_s = float(s.get("draft_holdback_s", 0.0))
         self.policy = LocalAgreement(int(s.get("agreement_n", 2)))
 
         self.samples_in = 0
@@ -152,6 +153,11 @@ class StreamSession:
         else:
             commit, drafts = self.policy.update(words)
             self._maybe_trim()
+            if self.draft_holdback_s > 0:
+                # A draft that ends this close to the end of the buffer is
+                # probably a word still being spoken; showing it invites a rewrite.
+                cutoff = job.end_s - self.draft_holdback_s
+                drafts = [w for w in drafts if w.end <= cutoff]
         self.seq += 1
         return Update(self.stream_id, job.kind, commit, drafts, job.end_s, decode_s, self.seq)
 
