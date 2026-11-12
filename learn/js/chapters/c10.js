@@ -87,7 +87,7 @@
               h("div", { class: "muted small" }, `Your 2,000-resample run. Table (10,000): utterances ${pct(row.dialect.ci_utt[0])}–${pct(row.dialect.ci_utt[1])}, clusters ${pct(row.dialect.ci_cluster[0])}–${pct(row.dialect.ci_cluster[1])} over ${row.dialect.clusters} clusters.`));
           };
           el.append(seg(sets, set, v => { set = v; run(); }), h("div", { class: "panel white", style: { marginTop: "12px" } }, box),
-            h("div", { class: "note grey" }, h("span", { html: "<b>How to say it.</b> “Where the data has groupings we resample groups, so the interval reflects that utterances from one video are related. Here clustering widens the intervals only a little, because most clusters hold one or two utterances; where no grouping exists we say the interval understates the uncertainty.”" })));
+            h("div", { class: "note grey" }, h("span", { html: "<b>How to say it.</b> “Where the data has groupings we resample groups, so the interval reflects that utterances from one video are related. Here clustering widens the intervals only a little, because most clusters hold one utterance; where no grouping exists we say the interval understates the uncertainty.” LIMITATIONS adds a caveat: clustering assumes the Casablanca segment-id prefix is the source recording; if it is not, the Egyptian offline difference may be less certain than reported." })));
           run();
         },
         code: ["eval/stats.py cluster_key(), groups()"],

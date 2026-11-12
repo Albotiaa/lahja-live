@@ -1,20 +1,7 @@
 // Chapter 7: hallucinations, the loop guard and the caption cleaner.
 (() => {
   "use strict";
-  const { h, s, svgBox, ar, slider, seg, forScoring, forDisplay, isLatin, collapseLoops, pct, fmt } = LL.u;
-
-  // lahja/delivery/cleaner.py _blocklist_mask: keep-flags for keys[prefix:].
-  function blocklistMask(keys, prefix, phrases) {
-    const keep = keys.map(() => true);
-    const list = phrases.map(p => forScoring(p).split(" ").filter(Boolean)).filter(p => p.length).sort((a, b) => b.length - a.length);
-    let i = 0;
-    while (i < keys.length) {
-      const hit = (list.find(p => p.every((x, k) => keys[i + k] === x)) || []).length;
-      if (hit && i + hit > prefix) { for (let j = Math.max(i, prefix); j < i + hit; j++) keep[j] = false; i += hit; } else i++;
-    }
-    return keep.slice(prefix);
-  }
-  LL.blocklistMask = blocklistMask;
+  const { h, s, svgBox, ar, slider, seg, forScoring, forDisplay, isLatin, collapseLoops, pct } = LL.u;
 
   LL.chapter({
     id: 7, short: "Hallucinations", title: "Hallucinations and the cleaner", minutes: 18,
@@ -119,35 +106,65 @@
         code: ["eval/tune_cleaner.py", "results/tables/cleaner_tuning.json"],
       },
       {
-        title: "A block-list of whole phantom phrases",
-        body: `<p>The other filter is a <strong>block-list</strong>. The published hallucination list (Barański et al.) is English only, so the Arabic list is mined from the tuning half: whole utterances the engine committed on non-speech, normalised, seen at least twice. To avoid fitting and checking on the same data, phrases are mined on the <em>even</em> tuning sessions and the threshold is chosen on the <em>odd</em> ones (protocol C7).</p>
-        <p>The first sweep mined exactly one phrase: ${ar("شنو")} (seen 3 times). Test it below: the cleaner drops a block-listed phrase wherever its normalised words appear, even split across a commit and a draft, or across two updates (I-15).</p>`,
+        title: "A block-list of whole phantom utterances",
+        body: `<p>The other filter is a <strong>block-list</strong>. The published hallucination list (Barański et al.) is English only, so the Arabic list is mined from the tuning half: whole utterances the engine committed on non-speech, normalised, seen at least twice. To avoid fitting and checking on the same data, phrases are mined on the <em>even</em> tuning sessions and the threshold is chosen on the <em>odd</em> ones (protocol C7). The sweep mined exactly one phrase: ${ar("شنو")} (seen 3 times).</p>
+        <p>But ${ar("شنو")} is a real Gulf word (“what”). Dropping it everywhere would delete it from real questions. The phantoms on music were <em>whole utterances</em>, so the cleaner now has two modes (<code>blocklist_mode</code>): <strong>phrase</strong> drops a listed phrase wherever it appears; <strong>utterance</strong> (the default, and the frozen <code>configs/final.yaml</code>) drops it only when it is the whole utterance. To do that live, committed words are <em>held back</em> while the utterance so far could still be a listed phrase, released as soon as it cannot, and dropped if the utterance ends that way.</p>`,
         viz(el, { D }) {
           const T = D.results.phantom.tuning;
-          const list = h("input", { class: "field ar", dir: "rtl", value: T.mined.map(m => m[0]).join("، ") });
-          const cap = h("input", { class: "field ar", dir: "rtl", value: "شنو؟" });
-          const out = h("div", { class: "caption-strip", style: { marginTop: "10px" } });
-          const exp = h("div", { class: "explain" });
+          const list = T.mined.map(m => m[0]);
+          // (a) type a whole utterance
+          const cap = h("input", { class: "field ar", dir: "rtl", value: "شنو اسم اللعبة؟" });
+          const outU = h("div", { class: "caption-strip" }), outP = h("div", { class: "caption-strip" });
           const run = () => {
-            const phrases = list.value.split(/[،,\n]/).map(x => x.trim()).filter(Boolean);
-            const words = cap.value.trim().split(/\s+/).filter(Boolean);
-            const keep = blocklistMask(words.map(forScoring), 0, phrases);
-            out.innerHTML = words.map((w, i) => `<span class="w ${keep[i] ? "keep" : "cut"}">${w}</span>`).join(" ");
-            const n = keep.filter(k => !k).length;
-            exp.innerHTML = n ? `<b>${n} word${n > 1 ? "s" : ""} dropped.</b> ${words.length > n ? "Careful: in a real question the streamer may really say this word." : ""}` : `<b>Nothing dropped.</b> ${words.some(w => forScoring(w).startsWith("شنو")) ? `${ar("شنوة")} normalises to ${ar(forScoring("شنوة"))}, a different string from ${ar("شنو")}, so the exact-phrase list misses it.` : ""}`;
+            const words = cap.value.trim().split(/\s+/).filter(Boolean).map(t => ({ text: t, prob: 0.9, start: 0, end: 0 }));
+            const show = (mode, box) => {
+              const kept = new Set(new LL.u.Cleaner({ blocklist: list, mode }).update(words, [], true).commit);
+              box.innerHTML = words.length ? words.map(w => `<span class="w ${kept.has(w) ? "keep" : "cut"}">${w.text}</span>`).join(" ") : "";
+            };
+            show("utterance", outU); show("phrase", outP);
           };
-          list.oninput = cap.oninput = run;
+          cap.oninput = run;
           const tries = h("div", { class: "seg" });
           ["شنو؟", "شنوة؟", "شنو اسم اللعبة؟", "والله شنو؟"].forEach(t => tries.append(h("button", { type: "button", onclick: () => { cap.value = t; run(); } }, t)));
-          const rows = T.sweep.filter(r => r.tau === 0 || r.tau === 0.7);
+          // (b) replay real updates through the cleaner
+          const EX = {
+            onset: { label: "Gulf dev: “شنو؟” at a speech onset", passes: D.streams.examples.gulf_onset.passes, ref: D.streams.examples.gulf_onset.ref },
+            gulf: { label: "Gulf dev: a draft “شنو؟” then real words", passes: D.streams.examples.gulf.passes, ref: D.streams.examples.gulf.ref },
+            music: { label: "Music (tuning half, s04)", passes: D.streams.phantom_updates.filter(u => u.session === "nonspeech_tune-s04").map(u => ({ ...u, audio_end: u.t })), ref: "(no speech)" },
+          };
+          let ex = "onset", mode = "utterance";
+          const rows = h("div", { style: { display: "flex", flexDirection: "column", gap: "6px" } });
+          const sum = h("div", { class: "explain" });
+          const replay = () => {
+            rows.innerHTML = "";
+            const C = new LL.u.Cleaner({ blocklist: mode === "off" ? [] : list, mode: mode === "off" ? "phrase" : mode });
+            let shown = 0;
+            EX[ex].passes.forEach(p => {
+              const r = C.update(p.commit, p.drafts, p.kind === "final");
+              const raw = [...p.commit.map(w => ({ ...w, c: 1 })), ...p.drafts.map(w => ({ ...w, c: 0 }))];
+              const vis = [...r.commit.map(w => ({ ...w, c: 1 })), ...r.drafts.map(w => ({ ...w, c: 0 }))];
+              shown += vis.length;
+              rows.append(h("div", { style: { display: "grid", gridTemplateColumns: "118px 1fr 1fr", gap: "10px", alignItems: "center" } },
+                h("span", { class: "muted small" }, `${p.kind} · ${(p.t ?? 0).toFixed(1)} s`),
+                h("div", { class: "chips" }, ...raw.map(w => h("span", { class: "wchip " + (w.c ? "c" : "d") }, w.text))),
+                h("div", { class: "chips" }, ...(vis.length ? vis.map(w => h("span", { class: "wchip " + (w.c ? "c" : "d") }, w.text)) : [h("span", { class: "muted small" }, r.held ? "held back" : "nothing")]))));
+            });
+            sum.innerHTML = `<b>${mode === "off" ? "No block-list" : mode === "utterance" ? "Whole-utterance mode" : "Phrase mode"}:</b> ${shown} word${shown === 1 ? "" : "s"} reached the overlay over these updates; ${C.dropped.blocklist} committed word${C.dropped.blocklist === 1 ? "" : "s"} dropped by the block-list. Reference: ${ar(EX[ex].ref)}.`;
+          };
           const t = h("table", { class: "tbl", style: { marginTop: "14px" } });
-          t.append(h("tr", null, h("th", null, "Setting (choose half, " + T.hours.toFixed(2) + " h)"), h("th", { class: "num" }, "Phantom captions / h"), h("th", { class: "num" }, "Real words removed (dev)")));
-          rows.forEach(r => t.append(h("tr", { class: r.blocklist && r.tau === 0.7 ? "sel" : "" }, h("td", null, `${r.blocklist ? "block-list" : "no list"}, τ = ${r.tau}`), h("td", { class: "num" }, r.phantom_per_hour.toFixed(2)), h("td", { class: "num" }, pct(r.speech_words_removed, 2)))));
-          el.append(h("div", { class: "grid-2" }, h("label", { class: "ctl" }, "Block-list (comma separated)", list), h("label", { class: "ctl" }, "Caption", cap)), h("div", { style: { marginTop: "8px" } }, tries), out, exp, t,
-            h("div", { class: "note amber" }, h("span", { html: `<b>Status, honestly.</b> The sweep's best option (block-list + τ = 0.7) still gives ${T.recommended.phantom_per_hour}/h on the tuning half, so PR-05 is <b>not met on tuning data</b> (<code>meets_pr05_on_tuning: false</code>), at the cost of 18% of real words. Tuning is still in progress; the final setting is frozen in <code>configs/final.yaml</code> before the 3 h test half is scored once.` })));
-          run();
+          t.append(h("tr", null, h("th", null, `Sweep setting (choose half, ${T.hours.toFixed(2)} h)`), h("th", { class: "num" }, "Phantom captions / h"), h("th", { class: "num" }, "Real words removed (dev)")));
+          T.sweep.filter(r => r.tau === 0 || r.tau === 0.7).forEach(r => t.append(h("tr", { class: r.blocklist && r.tau === 0 ? "sel" : "" }, h("td", null, `${r.blocklist ? "block-list" : "no list"}, τ = ${r.tau}${r.blocklist && r.tau === 0 ? " (frozen)" : ""}`), h("td", { class: "num" }, r.phantom_per_hour.toFixed(2)), h("td", { class: "num" }, pct(r.speech_words_removed, 2)))));
+          el.append(h("div", { class: "panel white" },
+              h("div", { class: "muted small", style: { marginBottom: "6px" } }, `Type a whole utterance. Block-list: ${list.join(", ")}`), cap, h("div", { style: { marginTop: "8px" } }, tries),
+              h("div", { class: "grid-2", style: { marginTop: "10px" } }, h("div", null, h("div", { class: "muted small" }, "Whole-utterance mode (final config)"), outU), h("div", null, h("div", { class: "muted small" }, "Phrase mode"), outP))),
+            h("div", { class: "panel white", style: { marginTop: "12px" } },
+              h("div", { class: "ctl-row", style: { marginBottom: "10px" } }, seg(Object.entries(EX).map(([k, v]) => [k, v.label]), ex, v => { ex = v; replay(); }), seg([["utterance", "Whole utterance"], ["phrase", "Phrase"], ["off", "No list"]], mode, v => { mode = v; replay(); })),
+              h("div", { style: { display: "grid", gridTemplateColumns: "118px 1fr 1fr", gap: "10px", marginBottom: "4px" } }, h("span"), h("span", { class: "muted small" }, "Engine update"), h("span", { class: "muted small" }, "What the overlay receives")), rows, sum),
+            t,
+            h("div", { class: "note amber" }, h("span", { html: `<b>Status, honestly (protocol C16).</b> No threshold met PR-05 on the tuning half: the best, τ = 0.7 with the list, gave ${T.recommended.phantom_per_hour}/h and removed 18% of real dev words. The registered rule had no fallback, so one was added before any test run: cap real-word loss at 2%. Within that cap every threshold gives the same rate (14.2/h with the list), so the frozen threshold is <b>0</b> and the list is used in whole-utterance mode. LIMITATIONS discloses that this fallback was chosen after seeing the sweep, and that the tuning-half rates rest on a handful of captions.` })));
+          run(); replay();
         },
-        code: ["lahja/delivery/cleaner.py _blocklist_mask()", "lahja/delivery/blocklist_ar.txt", "eval/tune_cleaner.py mine()"],
+        code: ["lahja/delivery/cleaner.py _clean_utterance()", "configs/final.yaml", "docs/EVAL_PROTOCOL.md C16", "tests/test_cleaner.py"],
       },
       {
         title: "The cleaner, step by step",
@@ -157,20 +174,23 @@
             { text: "والله", prob: 0.97, c: true }, { text: "اليوم", prob: 0.91, c: true }, { text: "شنو؟", prob: 0.62, c: true },
             { text: "نلعبُ", prob: 0.48, c: false }, { text: "Call", prob: 0.88, c: false }, { text: "of", prob: 0.93, c: false }, { text: "Duty", prob: 0.9, c: false }, { text: "يا", prob: 0.7, c: false }, { text: "حمار", prob: 0.85, c: false },
           ];
-          const cfg = { tau: 0.5, list: true, mask: true };
+          const cfg = { tau: 0.5, list: "utterance", mask: true };
           const box = h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } });
           const draw = () => {
             box.innerHTML = "";
             const row = (label, ws, note) => box.append(h("div", { class: "chips" }, h("span", { class: "lbl", style: { minWidth: "150px" } }, label),
-              ...ws.map(w => h("span", { class: "wchip " + (w.gone ? "x" : w.c ? "c" : "d") }, w.show ?? w.text, h("small", null, w.tag || `p ${w.prob.toFixed(2)}`))), note ? h("span", { class: "muted small", style: { direction: "ltr" } }, note) : null));
+              ...ws.map(w => h("span", { class: "wchip " + (w.gone ? "x" : w.c ? "c" : "d") }, w.show ?? w.text, h("small", null, w.tag || `p ${w.prob.toFixed(2)}`))), note ? h("span", { class: "muted small", style: { direction: "ltr" }, html: note }) : null));
             let ws = words.map(w => ({ ...w }));
             row("Engine update", ws);
             ws = ws.map(w => (w.prob < cfg.tau ? { ...w, gone: true, tag: "low prob" } : w));
             row(`1. τ = ${cfg.tau.toFixed(1)}`, ws);
             const alive = ws.filter(w => !w.gone);
-            const keep = cfg.list ? blocklistMask(alive.map(w => forScoring(w.text)), 0, ["شنو"]) : alive.map(() => true);
-            let k = 0; ws = ws.map(w => (w.gone ? w : (keep[k++] ? w : { ...w, gone: true, tag: "block-list" })));
-            row("2. Block-list", ws);
+            // Treat the update as one closed utterance (committed words, then drafts).
+            const C = new LL.u.Cleaner({ blocklist: cfg.list === "off" ? [] : ["شنو"], mode: cfg.list === "off" ? "phrase" : cfg.list });
+            const r = C.update(alive.filter(w => w.c), alive.filter(w => !w.c), true);
+            const keepSet = new Set([...r.commit, ...r.drafts]);
+            ws = ws.map(w => (w.gone || keepSet.has(w) ? w : { ...w, gone: true, tag: "block-list" }));
+            row("2. Block-list", ws, cfg.list === "utterance" ? `(whole utterance only: ${ar("شنو؟")} inside a sentence stays)` : "");
             ws = ws.map(w => (w.gone ? w : { ...w, show: forDisplay(w.text), tag: forDisplay(w.text) !== w.text ? "normalised" : w.tag }));
             row("3. Display spelling", ws);
             ws = ws.map(w => (w.gone ? w : { ...w, tag: isLatin(w.text) ? "latin: true" : w.tag }));
@@ -180,7 +200,7 @@
           };
           el.append(h("div", { class: "ctl-row" },
             slider({ label: "τ (min_word_prob)", min: 0, max: 0.9, step: 0.1, value: 0.5, fmtv: v => v.toFixed(1), oninput: v => { cfg.tau = v; draw(); } }),
-            seg([["on", "Block-list on"], ["off", "Block-list off"]], "on", v => { cfg.list = v === "on"; draw(); }),
+            seg([["utterance", "List: whole utterance"], ["phrase", "List: phrase"], ["off", "No list"]], "utterance", v => { cfg.list = v; draw(); }),
             seg([["on", "Mask on"], ["off", "Mask off"]], "on", v => { cfg.mask = v === "on"; draw(); })),
             h("div", { class: "panel white", style: { marginTop: "12px" } }, box),
             h("div", { class: "note grey" }, h("span", { html: `Illustrative update; the word list for the mask here is a stand-in (${ar("حمار")}), not the project's list. Blue = committed, dashed = draft, red = dropped. Display spelling removes diacritics (${ar("نلعبُ")} → ${ar("نلعب")}), tatweel and alef variants; the mask also catches clitic prefixes ${ar("و")}, ${ar("ف")}, ${ar("يا")} glued to a listed word.` })));
@@ -195,6 +215,7 @@
       { q: "How was the loop guard's threshold (more than 3 repeats) chosen?", options: ["Tuned on the test sets for the best CER", "Fixed a priori from how often natural speech repeats a word, before any streaming test run", "Copied from Whisper's defaults", "Chosen by the cleaner sweep"], answer: 1, why: "Speech repeats a word two or three times but practically never four or more. Fixing it in advance avoids tuning on test data; its effect is measured by an ablation." },
       { q: "On the non-speech tuning half before tuning, where did the phantom captions come from?", options: ["Room tone", "Noise", "All 12 from instrumental music", "Evenly from all three"], answer: 2, why: "<code>by_kind: music 12</code>. Noise and room tone produced none. Most were the single word <span class=\"ar\">شنو؟</span> or <span class=\"ar\">شنوة؟</span>." },
       { q: "Why can't a confidence threshold alone stop phantom captions?", options: ["Phantom words have probability 0", "The model gives phantom words like <span class=\"ar\">شنو؟</span> probabilities of about 0.57–0.75, above many real words; τ = 0.7 removes 18% of real words and still leaves about 10 phantom captions per hour", "The threshold is applied after display", "Whisper reports no probabilities"], answer: 1, why: "Confidence measures the model's certainty, and the model is certain about its habit. Separating them needs other signals (a block-list, the VAD, Whisper's no-speech gate)." },
+      { q: "Why does the frozen cleaner drop <span class=\"ar\">شنو</span> only as a whole utterance?", options: ["To save computation", "Because the phantoms on music were whole utterances like <span class=\"ar\">شنو؟</span>, while inside a sentence (<span class=\"ar\">شنو اسم اللعبة؟</span>) it is a real Gulf word", "Because the phrase mode had a bug", "Because Whisper never outputs it mid-sentence"], answer: 1, why: "Whole-utterance mode (<code>blocklist_mode: utterance</code>) holds committed words back while the utterance could still be a listed phrase and drops them only if it ends that way; real questions starting with <span class=\"ar\">شنو</span> are released a pass later." },
       { q: "Why is the block-list mined on even tuning sessions and the threshold chosen on odd ones?", options: ["To halve the computation", "So the chosen setting is not checked on the same data it was fitted to (protocol C7)", "Because odd sessions contain music only", "To match the test set"], answer: 1, why: "Mining and choosing on the same sessions would make the tuning half look better than it is. The test half (3 h, different sources) is scored once with the frozen setting." },
     ],
   });

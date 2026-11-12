@@ -19,7 +19,7 @@
             ["Product", "Lahja Live: the streamer adds one overlay link to LIVE Studio or OBS; their microphone goes to a server, and captions appear in the video picture as at most two right-to-left lines."],
             ["AI core", "Whisper large-v3-turbo with a Gulf/Egyptian/MSA fine-tune, forced to Arabic, behind a streaming layer: Silero VAD cuts utterances, the buffer is re-decoded every 0.5 s, and LocalAgreement-2 commits words two passes agree on. A loop guard and a cleaner keep invented text off the screen."],
             ["Evidence", `Offline on public test sets, the fine-tune cuts CER on Gulf SADA from ${pct(sada.stock.cer)} to ${pct(sada.dialect.cer)}, with a small but significant loss on MSA (${pct(msa.stock.cer)} to ${pct(msa.dialect.cer)}). Every verdict uses pre-registered intervals: met, not met or inconclusive.`],
-            ["Honest limits", "PR-03 is not met on SADA or Egyptian; drafts were rewritten 38% of the time before the stable-draft option; phantom captions on music are not yet under 1 per hour; latency and capacity on the L4 are still to be measured, and public data is only a proxy for live streams."],
+            ["Honest limits", "PR-03 is not met on SADA or Egyptian; drafts were rewritten 38% of the time until stable drafts (about 1%), which in turn make drafts barely faster than commits; phantom captions on music are not under 1 per hour on tuning data; latency and capacity on the L4 are still to be measured, and public data is only a proxy for live streams."],
           ];
           let shown = 0;
           const list = h("div", { style: { display: "flex", flexDirection: "column", gap: "8px" } });

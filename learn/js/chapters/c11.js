@@ -16,6 +16,11 @@
     ["#18", "Manual", "MANUAL.md: everything only the student can do (API key, contacting creators, correcting transcripts, GPU account), progress page, recorder install.", "No effect on results."],
     ["#19", "Recording", "Recording of the own TikTok LIVE test set starts: 20 consulted creators, streamlink watcher that re-reads the consent file every cycle (I-18).", "streamlink reaches TikTok; first live capture pending."],
     ["#20", "Progress JSON", "The progress generator also writes results/progress.json for a live panel beside the chat.", "No effect on results."],
+    ["#22", "Freeze", "configs/final.yaml frozen from development data (C16): stable drafts, no confidence threshold, block-list in whole-utterance mode, VAD 0.5 after a VAD sweep; a shortened deadline subset of test runs (C17).", "Chosen on dev runs only; recorded before any test run."],
+    ["#23", "Report text", "Report Sections 4–10 rewritten after humanizer and lint checks; I-17 logged.", "No effect on results."],
+    ["#24", "Figures", "Report figures, pinned report tooling, progress plan for the deadline runs.", "No effect on results."],
+    ["#25", "Fact-check", "An independent critic checked the report against runs, manifests and code (I-19): overstatements corrected, evaluation caveats disclosed in LIMITATIONS.", "Each corrected sentence traced to its source file."],
+    ["#26", "Results text", "Results narrative for streaming, ablation and capacity; stable drafts and commits coincide.", "Computed from the runs."],
   ];
 
   const ISSUES = [
@@ -35,6 +40,8 @@
     ["I-14", "silent", "Failures that could bias the evaluation", "One failing buffer discarded every stream's results; a dead engine looked healthy; missing counts read as zero.", "Per-job retry; failed finals commit shown drafts; /healthz 503 on engine death; strict integrity counters and a valid flag.", "53 tests; every metrics.json carries the counters."],
     ["I-15", "algorithm", "Smaller correctness gaps", "Delay counted decode time twice; block-list missed phrases split across updates; a missing list disabled filtering; mistyped --set keys ignored.", "Each fixed; block-list matched across commit/draft and the committed tail; missing lists and unknown keys raise.", "Regression tests."],
     ["I-16", "tooling", "A killed process looked successful", "In cmd | grep | tail the exit status was tail's; buffered output was lost.", "Re-run unbuffered with the real exit code; output files checked by row count.", "Alignment row counts match manifests."],
+    ["I-17", "tooling", "Queue waits never ended", "until ! pgrep -f stream_eval matched the waiting shell itself, whose command line contains the pattern.", "Wait on the job's process id (while kill -0 $PID) instead of a name pattern.", "Queues advance; long queues run detached."],
+    ["I-19", "integrity", "The report draft overstated the evaluation", "Claims such as test sets “used once” or the clean-tree rule applied to every run; a tuning rule followed that had no answer; method details wrong.", "Text corrected; disclosures added to LIMITATIONS (Evaluation process); recording length measured by decoding the audio.", "Fact-check by an independent asr-eval-critic agent; each sentence traced to its source."],
     ["I-18", "data", "Recorder could not reach live rooms", "Its HTTPS client tried IPv6 (hangs here); a third-party signing service closed connections.", "Forced IPv4; primary recorder switched to streamlink's TikTok plugin, checking consented creators every 5 min.", "streamlink reports offline creators correctly; first live capture pending."],
   ];
 
@@ -84,9 +91,9 @@
           arr("M400 32 H425 V110 H450"); arr("M400 84 H425"); arr("M400 136 H425"); arr("M400 188 H425 V110");
           arr("M610 100 H635 V82 H660"); arr("M610 120 H635 V138 H660");
           el.append(h("div", { class: "panel white" }, wrap), h("div", { class: "stat-row", style: { marginTop: "12px" } },
-            h("div", { class: "stat" }, h("span", null, "Issues logged"), h("b", null, "17"), h("span", null, "I-01 to I-18 (no I-17)")),
-            h("div", { class: "stat" }, h("span", null, "From the first critic gate"), h("b", null, "I-10 to I-15")),
-            h("div", { class: "stat" }, h("span", null, "Protocol revisions"), h("b", null, "C1–C15"), h("span", null, "all before test streaming")),
+            h("div", { class: "stat" }, h("span", null, "Issues logged"), h("b", null, "19"), h("span", null, "I-01 to I-19")),
+            h("div", { class: "stat" }, h("span", null, "From the first critic gate"), h("b", null, "I-10 to I-15"), h("span", null, "plus the report fact-check, I-19")),
+            h("div", { class: "stat" }, h("span", null, "Protocol revisions"), h("b", null, "C1–C17"), h("span", null, "all before test streaming")),
             h("div", { class: "stat" }, h("span", null, "Tests"), h("b", null, "31 → 53 → 61"), h("span", null, "#3 → #4 → #17"))));
         },
         code: [".claude/agents/", "docs/THIRD_PARTY.md (critic skills and agents)"],
@@ -96,7 +103,7 @@
         body: `<p>Each row of <code>docs/ISSUES.md</code> is a short story you can tell: symptom, cause, fix, proof. Filter by kind and click a card to turn it over.</p>`,
         viz(el) {
           const grid = h("div", { style: { display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(250px, 1fr))", gap: "10px" } });
-          const tags = { model: "Model", performance: "Performance", algorithm: "Algorithm", security: "Security", silent: "Silent failure", data: "Data", tooling: "Tooling" };
+          const tags = { model: "Model", performance: "Performance", algorithm: "Algorithm", security: "Security", silent: "Silent failure", integrity: "Integrity", data: "Data", tooling: "Tooling" };
           const draw = f => {
             grid.innerHTML = "";
             ISSUES.filter(x => f === "all" || x[1] === f).forEach(([id, kind, title, cause, fix, ver]) => {
@@ -149,7 +156,7 @@
             ["Mine the Arabic block-list from the non-speech tuning half.", true, "That is the design: mine on even tuning sessions, choose τ on odd ones, score the 3 h test half once."],
             ["Replay the final configuration three times and report the best run.", false, "R4: the reported run is the first valid run; the replays measure run-to-run noise and every run is listed in the inventory."],
             ["A test run reveals a bug; fix it and report the new test numbers as the system.", false, "Allowed only as a listed “change after freezing”, re-validated on development data before it can be reported (R1)."],
-            ["Run the evaluation from a working tree with uncommitted edits.", false, "R3: evaluation scripts refuse a dirty tree, and every run records hashes of the scoring code, config and manifests."],
+            ["Run the evaluation from a working tree with uncommitted edits.", false, "R3: evaluation scripts refuse a dirty tree, and every run records hashes of the scoring code, config and manifests. The offline stock baseline predates this rule and did run from a dirty tree: LIMITATIONS says so and plans a clean rerun."],
             ["Report a Gulf verdict by pooling SADA and Casablanca UAE.", false, "Every target is judged per test set; Gulf is reported as SADA and as Casablanca UAE, never pooled."],
             ["Say in the report that the offline baselines were run before the protocol was frozen.", true, "Required: the protocol's “Pre-freeze exposure” section records exactly that, and what it motivated (the loop guard)."],
           ];
@@ -168,7 +175,9 @@
             yes.onclick = () => answer(true); no.onclick = () => answer(false);
             wrap.append(h("div", { class: "panel white" }, h("div", { style: { fontWeight: 550 } }, q), h("div", { style: { display: "flex", gap: "8px", marginTop: "8px" } }, yes, no), fb));
           });
-          el.append(wrap, h("div", { class: "note grey" }, h("span", { html: "<b>Leakage.</b> The dialect checkpoint's training data is undocumented. Every test reference was compared with its 54,533 training transcripts: no exact or near (CER &lt; 0.1) match on any set (<code>data/manifests/leakage.json</code>). Audio reused under another transcript would not be detected, so this is a lower bound; only own recordings made after July 2026 are known clean." })));
+          el.append(wrap,
+            h("div", { class: "note amber" }, h("span", { html: "<b>Disclosed, not hidden (LIMITATIONS, “Evaluation process”, after the I-19 fact-check).</b> Before the freeze both offline baselines decoded all five test sets and Egyptian test clips were used for speed profiling; the stock baseline ran from a dirty tree; the cleaner's 2% fallback was chosen after the sweep was seen (before any test run); dev data had no latency, so draft display was chosen on rewrites alone. Saying these first, in your own words, is stronger than being asked." })),
+            h("div", { class: "note grey" }, h("span", { html: "<b>Leakage.</b> The dialect checkpoint's training data is undocumented. Every test reference was compared with its 54,533 training transcripts: no exact or near (CER &lt; 0.1) match on any set (<code>data/manifests/leakage.json</code>). Audio reused under another transcript would not be detected, so this is a lower bound; only own recordings made after July 2026 are known clean." })));
         },
         code: ["docs/EVAL_PROTOCOL.md (Run rules, Data)", "eval/runs.py", "eval/leakage.py"],
       },

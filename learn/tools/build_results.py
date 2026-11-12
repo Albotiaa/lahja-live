@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import re
 
-from common import RUNS, load_normaliser, parse_root, r, read_json, read_jsonl, write_json
+from common import REPO, RUNS, load_normaliser, parse_root, r, read_json, read_jsonl, write_json
 
 SETS = ["gulf_sada22", "gulf_casablanca_uae", "egy_casablanca", "msa_fleurs", "cs_mixat_tri"]
 LABEL = {
@@ -157,7 +157,11 @@ def main() -> None:
     _, root = parse_root(__doc__)
     norm = load_normaliser()
     leak = read_json(root / "data" / "manifests" / "leakage.json")
+    vad = root / "results" / "tables" / "vad_sweep.json"
+    final_cfg = REPO / "configs" / "final.yaml"     # tracked in git: read from this checkout
     out = {
+        "vad_sweep": read_json(vad) if vad.exists() else None,
+        "final_config": final_cfg.read_text(encoding="utf-8") if final_cfg.exists() else None,
         "offline": offline(root, norm),
         "offline_dev": offline_dev(root),
         "streaming": streaming(root),

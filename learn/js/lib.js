@@ -251,6 +251,53 @@
     }
   }
 
+  // ------------------------------------------------- lahja/delivery/cleaner.py
+  // Block-list matching anywhere (phrase mode): keep-flags for keys[prefix:];
+  // keys[:prefix] is context already on screen.
+  function blocklistMask(keys, prefix, list) {
+    const keep = keys.map(() => true);
+    let i = 0;
+    while (i < keys.length) {
+      const hit = (list.find(p => p.every((x, k) => keys[i + k] === x)) || []).length;
+      if (hit && i + hit > prefix) { for (let j = Math.max(i, prefix); j < i + hit; j++) keep[j] = false; i += hit; } else i++;
+    }
+    return keep.slice(prefix);
+  }
+  // Steps 1-2 of the cleaner (threshold and block-list) in both block-list
+  // modes. Utterance mode (the default, and configs/final.yaml) drops a listed
+  // phrase only as a whole utterance: committed words are held back while the
+  // utterance so far could still be a listed phrase.
+  class Cleaner {
+    constructor({ minProb = 0, blocklist = [], mode = "utterance" } = {}) {
+      this.minProb = minProb; this.mode = mode;
+      this.list = blocklist.map(p => forScoring(p).split(" ").filter(Boolean)).filter(p => p.length).sort((a, b) => b.length - a.length);
+      this.longest = Math.max(0, ...this.list.map(p => p.length));
+      this.tail = []; this.utt = []; this.held = []; this.dropped = { low_prob: 0, blocklist: 0 };
+    }
+    filter(ws, count) { return ws.filter(w => { if (w.prob < this.minProb) { if (count) this.dropped.low_prob++; return false; } return true; }); }
+    couldBePhantom(keys) { return keys.length > 0 && this.list.some(p => keys.length <= p.length && keys.every((k, i) => p[i] === k)); }
+    update(commit, drafts, final = false) {
+      let c = this.filter(commit, true), d = this.filter(drafts, false), held = false;
+      if (this.mode === "utterance") {
+        this.utt.push(...c.map(w => forScoring(w.text)));
+        const hyp = [...this.utt, ...d.map(w => forScoring(w.text))];
+        if (this.list.length && this.couldBePhantom(hyp)) {
+          this.held.push(...c); held = true; c = []; d = [];
+          if (final) { this.dropped.blocklist += this.held.length; this.held = []; }
+        } else { c = [...this.held, ...c]; this.held = []; }
+        if (final) { this.utt = []; this.held = []; }
+      } else if (this.mode === "phrase" && this.list.length) {
+        const ctx = this.longest > 1 ? this.tail.slice(-(this.longest - 1)) : [];
+        const keep = blocklistMask([...ctx, ...[...c, ...d].map(w => forScoring(w.text))], ctx.length, this.list);
+        const kc = keep.slice(0, c.length), kd = keep.slice(c.length);
+        this.dropped.blocklist += kc.filter(k => !k).length;
+        c = c.filter((_, i) => kc[i]); d = d.filter((_, i) => kd[i]);
+      }
+      this.tail = [...this.tail, ...commit.map(w => forScoring(w.text))].slice(-16);
+      return { commit: c, drafts: d, held };
+    }
+  }
+
   // ------------------------------------------------- lahja/engine/loopguard.py
   function collapseLoops(words, maxRepeats = 3, maxN = 4) {
     const keys = words.map(forScoring), keep = words.map(() => true);
@@ -425,6 +472,6 @@
 
   LL.u = { h, s, svgBox, clamp, fmt, pct, ar, esc, slider, seg, stepper, rng, quantile, median,
     scoringSteps, forScoring, forDisplay, isLatin, isolateLatinRuns, levenshtein, matchingBlocks,
-    replayTimeline, LocalAgreement, collapseLoops, fitLines, dtw, poissonCI, gammaQuantile, verdict, verdictPill,
+    replayTimeline, LocalAgreement, Cleaner, blocklistMask, collapseLoops, fitLines, dtw, poissonCI, gammaQuantile, verdict, verdictPill,
     barChart, histogram, intervalPlot };
 })();

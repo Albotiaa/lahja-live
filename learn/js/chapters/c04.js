@@ -174,7 +174,7 @@
           const dec = D.streams.decode;
           el.append(h("div", { class: "panel white" }, box, h("div", { class: "ctl-row" }, sl)),
             h("div", { class: "viz-row", style: { marginTop: "14px" } },
-              h("div", { class: "panel white" }, h("div", { class: "muted small" }, "Measured median pass time by buffer length (10 Egyptian utterances each, results/spike)"), barChart(sp, { w: 420, hgt: 200, max: 0.8, fmtv: v => v.toFixed(1), unit: " s" })),
+              h("div", { class: "panel white" }, h("div", { class: "muted small" }, "Measured median pass time by buffer length (10 Egyptian test clips each, profiled before the protocol freeze, as LIMITATIONS discloses; results/spike)"), barChart(sp, { w: 420, hgt: 200, max: 0.8, fmtv: v => v.toFixed(1), unit: " s" })),
               h("div", { class: "panel white" }, h("div", { class: "muted small" }, `Every pass in the dev streaming run (n = ${dec.n.toLocaleString()}): median ${dec.median.toFixed(2)} s, p95 ${dec.p95.toFixed(2)} s, max ${dec.max.toFixed(2)} s`),
                 histogram(dec.hist.counts, { lo: dec.hist.lo, hi: dec.hist.hi, w: 420, hgt: 200, xfmt: v => v.toFixed(1) + " s", marks: [{ x: 0.5, label: "0.5 s interval", color: "#dc2626" }] }))),
             h("div", { class: "note" }, h("span", { html: "<b>Why it matters.</b> The worker re-decodes every 0.5 s. A pass that takes longer than the interval makes jobs queue and latency grow. On the Mac, MLX has no batched decode with per-stream prompts, so streams are decoded one after another: the Mac's capacity understates what batching on an L4 GPU allows (LIMITATIONS)." })));
