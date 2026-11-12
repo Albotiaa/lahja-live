@@ -859,11 +859,15 @@ def section9(doc):
             under = [LABEL[s] for s in SETS if s in dmed and dmed[s] <= 1.5]
             over = [LABEL[s] for s in SETS if s in dmed and dmed[s] > 1.5]
             rw = [v["rewrite_share"] for v in sv.values() if v.get("rewrite_share") is not None]
+            p95 = {s: v["draft_latency_s"]["p95"] for s, v in sv.items() if v["draft_latency_s"]["p95"] is not None}
             cer_ok = [LABEL[s] for s in SETS if s in sv and sv[s]["cer"] is not None and sv[s]["cer"] <= 0.15]
             para(doc, f"Median draft latency ranges from {min(dmed.values()):.2f} to {max(dmed.values()):.2f} s. The "
                       "point estimate is within the 1.5 s target of PR-01 on " + (join(under) if under else "no set") +
                       (" and above it on " + join(over) if over else "") + ", and every set stays far below the 3 s "
-                      f"commit target of PR-02. Rewritten words stay at {span(rw)}, so stable drafts hold "
+                      f"commit target of PR-02. The tail is the weak point: the 95th percentile of draft latency "
+                      f"runs from {min(p95.values()):.2f} to {max(p95.values()):.2f} s and exceeds the 2.5 s limit on "
+                      f"{join([LABEL[s] for s in SETS if p95.get(s, 0) > 2.5]) or 'no set'}. "
+                      f"Rewritten words stay at {span(rw)}, so stable drafts hold "
                       "PR-04 on the test sets as they did on development data. They have a cost that development "
                       "data could not show: a stable draft needs two agreeing passes, as a commit does, so drafts and "
                       f"commits now appear almost together (median gap at most {gap:.2f} s). In this configuration a "
@@ -897,7 +901,23 @@ def section9(doc):
                   ["Test set", "Utterances", "Offline CER %", "Streaming CER %", "Δ pts [95% CI]"], q2,
                   "Same utterances, reference and normalisation. Committed words are attributed to utterances by "
                   "audio time. CI: paired block bootstrap within sessions.")
-        para(doc, f"Table {t} measures what streaming costs on identical audio, which is hypothesis H2.")
+        q = []
+        for r in q2:
+            m_ = re.match(r"([+-][\d.]+) \[([+-][\d.]+), ([+-][\d.]+)\]", r[4])
+            if m_:
+                q.append((r[0], float(m_.group(1)), float(m_.group(2)), float(m_.group(3))))
+        sig = [f"{lab} ({d:+.1f})" for lab, d, lo, hi in q if lo > 0]
+        ns = [lab for lab, d, lo, hi in q if lo <= 0 <= hi]
+        small = [lab for lab, d, lo, hi in q if d <= 1.5]
+        large = [lab for lab, d, lo, hi in q if d > 1.5 and lo > 0]
+        para(doc, f"Table {t} measures what streaming costs on identical audio, which is hypothesis H2. " +
+             (f"Streaming adds CER that the interval separates from zero on {join(sig)}" if sig else
+              "No difference is separated from zero") +
+             (f", while on {join(ns)} the interval includes zero" if ns else "") + ". " +
+             "The offline decoder sees each utterance whole, while the streaming pipeline commits words from "
+             "partial buffers; this report does not separate the causes of the extra errors. " +
+             (f"H2 holds on {join(small)}, where the cost stays within about a point" if small else "") +
+             (f", and does not hold on {join(large)}." if large else "."))
     else:
         para(doc, "The offline-versus-streaming comparison (H2) waits for the streaming test run.")
     para(doc, "The code for the Deepgram Nova-3 comparison (system 4) is ready and uses the same sessions, clock "
