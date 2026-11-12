@@ -6,107 +6,113 @@
 <title>Lahja Live</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&family=Noto+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Noto+Sans+Arabic:wght@700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/static/dashboard/dashboard.css">
 </head>
 <body>
-<div class="app">
-  <aside class="nav">
-    <div class="brand"><span class="logo" aria-hidden="true"><span></span><span></span></span><span>Lahja Live</span></div>
-    <nav>
-      <a href="#live" class="active" data-i18n="nav_live">Live captions</a>
-      <a href="#style" data-i18n="nav_style">Caption style</a>
-      <a href="#vocab" data-i18n="nav_vocab">Vocabulary</a>
-      <a href="#link" data-i18n="nav_link">Overlay link</a>
-      <a href="/guide" target="_blank" rel="noopener" data-i18n="nav_guide">Setup guide</a>
-    </nav>
-    <button class="lang" id="lang" type="button">العربية</button>
-  </aside>
+<header class="top">
+  <a class="brand" href="/dashboard"><span class="mark" aria-hidden="true"></span>Lahja Live</a>
+  <div class="top-actions">
+    <a href="/guide" target="_blank" rel="noopener" data-i18n="guide">Setup guide</a>
+    <button class="ghost" id="lang" type="button">العربية</button>
+  </div>
+</header>
 
-  <main class="main">
-    <section id="live" class="card status-card">
-      <div>
-        <h1 id="status-title" data-i18n="off_title">Captions are off</h1>
-        <p class="status-line"><span class="dot" id="dot"></span><span id="status-text" data-i18n="off_text">Turn on to start listening to your microphone.</span></p>
-      </div>
-      <label class="switch" title="Captions on/off">
-        <input type="checkbox" id="power">
-        <span class="track"><span class="thumb"></span></span>
-      </label>
-    </section>
-
-    <section class="card">
-      <div class="row">
-        <div class="field grow">
-          <label for="mic" class="label" data-i18n="mic">Microphone</label>
-          <select id="mic"><option value="" data-i18n="mic_default">Default microphone</option></select>
-        </div>
-        <div class="field">
-          <span class="label" data-i18n="level">Level</span>
-          <div class="meter"><span id="meter"></span></div>
-        </div>
-      </div>
-      <p class="hint" data-i18n="dialect_note">Gulf, Egyptian and MSA are recognised automatically. English words stay in Latin script.</p>
-    </section>
-
-    <section id="style" class="card">
-      <h2 class="label" data-i18n="style">Caption style</h2>
-      <div class="presets" role="radiogroup">
-        <button class="preset" data-preset="clean" role="radio"><span class="sample clean">بنختم القيم</span><span data-i18n="p_clean">Clean</span></button>
-        <button class="preset" data-preset="boxed" role="radio"><span class="sample boxed">بنختم القيم</span><span data-i18n="p_boxed">Boxed</span></button>
-        <button class="preset" data-preset="bold" role="radio"><span class="sample bold">بنختم القيم</span><span data-i18n="p_bold">Bold</span></button>
-        <button class="preset" data-preset="highlight" role="radio"><span class="sample highlight">بنختم <b>القيم</b></span><span data-i18n="p_highlight">Highlight</span></button>
-      </div>
-      <div class="row">
-        <div class="field grow">
-          <label for="size" class="label" data-i18n="size">Text size</label>
-          <input type="range" id="size" min="0.6" max="1.6" step="0.05" value="1">
-        </div>
-        <div class="field">
-          <span class="label" data-i18n="position">Position</span>
-          <div class="segmented" id="position">
-            <button data-pos="upper" data-i18n="upper">Upper</button>
-            <button data-pos="middle" data-i18n="middle">Middle</button>
-            <button data-pos="lower" data-i18n="lower">Lower</button>
-          </div>
-        </div>
-      </div>
-      <label class="check"><input type="checkbox" id="mask"> <span data-i18n="mask">Mask profanity</span></label>
-    </section>
-
-    <section id="vocab" class="card">
-      <label for="vocabulary" class="label" data-i18n="vocab">Vocabulary</label>
-      <p class="hint" data-i18n="vocab_hint">Your name, game titles, slang: one per line, most important first.</p>
-      <textarea id="vocabulary" rows="4" dir="auto" placeholder="أبو فهد&#10;Fortnite&#10;قيم"></textarea>
-      <div class="row end"><span class="hint" id="vocab-status"></span><button class="btn" id="save-vocab" data-i18n="save">Save</button></div>
-    </section>
-
-    <section id="link" class="card">
-      <span class="label" data-i18n="link">Overlay link · paste into TikTok LIVE Studio or OBS</span>
-      <div class="linkbox">
-        <code id="overlay-url">…</code>
-        <button class="btn primary" id="copy" data-i18n="copy">Copy link</button>
-      </div>
-      <p class="hint"><span data-i18n="link_hint">Add it as a Link source (LIVE Studio) or Browser source (OBS), sized 1080 × 1920.</span> <a href="/guide" target="_blank" rel="noopener" data-i18n="guide">Setup guide</a></p>
-    </section>
-  </main>
-
-  <aside class="preview">
-    <span class="label center">LIVE PREVIEW · 9:16</span>
+<main class="studio">
+  <!-- The preview is the product: what viewers see on their phone. -->
+  <section class="stage" aria-label="Preview">
     <div class="phone">
       <div class="screen">
-        <div class="mock-top"><span class="who"><i></i>Streamer</span><span class="live">LIVE</span><span class="viewers">12.4K</span></div>
-        <div class="mock-face"></div>
-        <iframe id="preview" title="Overlay preview"></iframe>
+        <div class="mock-top"><span class="who"><i></i>Streamer</span><span class="live-tag">LIVE</span><span class="viewers">12.4K</span></div>
+        <div class="mock-person"></div>
+        <iframe id="preview" title="Caption preview" tabindex="-1"></iframe>
         <div class="mock-comments" dir="rtl">
           <p><i></i>كمل كمل</p><p><i></i>وش اسم اللعبة؟</p><p><i></i>هههه والله صادق</p>
           <div class="mock-input">أضف تعليقًا...</div>
         </div>
       </div>
     </div>
-    <p class="hint center" id="preview-note" data-i18n="preview_note">Captions appear here exactly as viewers will see them.</p>
-  </aside>
-</div>
+    <div class="device">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 15a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0M12 17v4m-3 0h6" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg>
+      <select id="mic" aria-label="Microphone"><option value="" data-i18n="mic_default">Default microphone</option></select>
+      <span class="meter" aria-hidden="true"><span id="meter"></span></span>
+    </div>
+  </section>
+
+  <section class="panel">
+    <div class="hero">
+      <div class="state" id="state-pill"><span class="dot"></span><span id="state-label" data-i18n="state_ready">Ready</span></div>
+      <h1 id="status-title" data-i18n="title_ready">Captions for every muted viewer</h1>
+      <p class="sub" id="status-text" data-i18n="text_ready">Start captions, then talk. Gulf, Egyptian and MSA are recognised automatically.</p>
+      <div class="actions">
+        <button class="primary" id="power" type="button" data-i18n="start">Start captions</button>
+        <button class="secondary" id="hide" type="button" hidden data-i18n="hide">Hide from viewers</button>
+      </div>
+    </div>
+
+    <ol class="steps">
+      <li id="step-link">
+        <span class="num">1</span>
+        <div class="step-body">
+          <p class="step-title" data-i18n="s1">Copy your overlay link</p>
+          <div class="linkrow">
+            <code id="overlay-url">…</code>
+            <button class="secondary small" id="copy" type="button" data-i18n="copy">Copy</button>
+          </div>
+        </div>
+      </li>
+      <li id="step-overlay">
+        <span class="num">2</span>
+        <div class="step-body">
+          <p class="step-title" data-i18n="s2">Add it to TikTok LIVE Studio or OBS</p>
+          <p class="step-note" id="overlay-state" data-i18n="s2_wait">Waiting for the overlay to connect. Size it 1080 × 1920.</p>
+        </div>
+      </li>
+      <li id="step-live">
+        <span class="num">3</span>
+        <div class="step-body">
+          <p class="step-title" data-i18n="s3">Start captions and talk</p>
+          <p class="step-note" id="live-note" data-i18n="s3_note">Words appear in about a second, in your dialect.</p>
+        </div>
+      </li>
+    </ol>
+
+    <div class="group">
+      <h2 data-i18n="style">Style</h2>
+      <div class="presets" role="radiogroup" aria-label="Caption style">
+        <button class="preset" data-preset="clean" role="radio" type="button"><span class="tile clean">بنختم القيم</span><span data-i18n="p_clean">Clean</span></button>
+        <button class="preset" data-preset="boxed" role="radio" type="button"><span class="tile boxed"><em>بنختم القيم</em></span><span data-i18n="p_boxed">Boxed</span></button>
+        <button class="preset" data-preset="bold" role="radio" type="button"><span class="tile bold"><em>بنختم القيم</em></span><span data-i18n="p_bold">Bold</span></button>
+        <button class="preset" data-preset="highlight" role="radio" type="button"><span class="tile highlight"><em>بنختم <b>القيم</b></em></span><span data-i18n="p_highlight">Highlight</span></button>
+      </div>
+      <div class="controls">
+        <label class="control">
+          <span data-i18n="size">Size</span>
+          <input type="range" id="size" min="0.6" max="1.6" step="0.05" value="1">
+        </label>
+        <div class="control">
+          <span data-i18n="position">Position</span>
+          <div class="segmented" id="position" role="radiogroup">
+            <button data-pos="upper" type="button" data-i18n="upper">Top</button>
+            <button data-pos="middle" type="button" data-i18n="middle">Middle</button>
+            <button data-pos="lower" type="button" data-i18n="lower">Bottom</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <details class="group more">
+      <summary data-i18n="more">Vocabulary and filters</summary>
+      <label class="control stack">
+        <span data-i18n="vocab">Words to get right</span>
+        <span class="hint" data-i18n="vocab_hint">Your name, game titles, slang. One per line, most important first.</span>
+        <textarea id="vocabulary" rows="4" dir="auto" placeholder="أبو فهد&#10;Fortnite&#10;قيم"></textarea>
+      </label>
+      <div class="row"><span class="hint" id="vocab-status"></span><button class="secondary small" id="save-vocab" type="button" data-i18n="save">Save words</button></div>
+      <label class="check"><input type="checkbox" id="mask"><span data-i18n="mask">Mask profanity</span></label>
+    </details>
+  </section>
+</main>
 <script src="/static/dashboard/dashboard.js"></script>
 </body>
 </html>

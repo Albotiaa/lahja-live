@@ -1,0 +1,24 @@
+{
+  "run_id": "20261112-124021-offline-dialect-bbfcd911",
+  "name": "offline-dialect",
+  "started": "2026-11-12T12:40:21",
+  "config_sha1": "bbfcd911",
+  "git": {
+    "commit": "d26395de2751bf259dd08017158e1601300f6103",
+    "dirty": false
+  },
+  "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "processor": "arm",
+    "python": "3.13.5"
+  },
+  "system": "offline dialect",
+  "sets": [
+    "gulf_sada22",
+    "gulf_casablanca_uae",
+    "egy_casablanca",
+    "msa_fleurs",
+    "cs_mixat_tri"
+  ],
+  "limit": null
+}
