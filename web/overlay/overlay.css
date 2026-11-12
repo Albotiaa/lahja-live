@@ -1,0 +1,76 @@
+/* Lahja Live overlay. Sized in viewport units so the same page works in a
+   1080x1920 LIVE Studio link source, an OBS browser source of any size, and
+   the dashboard's phone preview. Rules every preset follows (PRD, report
+   Section 3.2.2): two lines at most, large right-to-left type, a band below
+   the face and above TikTok's comments, contrast over any background, drafts
+   lighter until committed. */
+
+:root {
+  --size: 1;
+  --font: clamp(14px, calc(4.4vw * var(--size)), 120px);
+  --brand: #2f6bff;
+  --ink: #ffffff;
+  --band: rgba(6, 12, 32, 0.82);
+  --draft: 0.6;
+  --accent: #9cc0ff;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: transparent;
+  overflow: hidden;
+}
+
+#band {
+  position: absolute;
+  left: 6vw;
+  right: 6vw;
+  display: flex;
+  justify-content: center;
+  transform: translateY(-50%);
+  transition: top 160ms ease;
+}
+/* Band centre as a share of frame height. Middle: below the face, above the
+   comment feed, which covers roughly the lower third on a TikTok phone screen. */
+#band.pos-upper  { top: 30%; }
+#band.pos-middle { top: 58%; }
+#band.pos-lower  { top: 68%; }
+
+#box {
+  max-width: 100%;
+  font-family: "Noto Sans Arabic", "Geeza Pro", "Segoe UI", "Tahoma", sans-serif;
+  font-weight: 700;
+  font-size: var(--font);
+  line-height: 1.45;
+  color: var(--ink);
+  text-align: center;
+  direction: rtl;
+  padding: 0.28em 0.7em;
+  border-radius: 0.45em;
+  opacity: 1;
+  transition: opacity 220ms ease, background-color 160ms ease;
+}
+#box.empty { opacity: 0; }
+
+.line { white-space: nowrap; min-height: 1.45em; }
+.line:empty { display: none; }
+
+.w { transition: opacity 120ms ease, color 120ms ease; }
+.w.draft { opacity: var(--draft); }
+.ltr { unicode-bidi: isolate; direction: ltr; }
+
+/* Clean: white text, soft shadow, no band. */
+.preset-clean #box {
+  background: transparent;
+  text-shadow: 0 0.06em 0.12em rgba(0, 0, 0, 0.9), 0 0 0.35em rgba(0, 0, 0, 0.55);
+  -webkit-text-stroke: 0.015em rgba(0, 0, 0, 0.6);
+}
+/* Boxed (default): dark band. */
+.preset-boxed #box { background: var(--band); }
+/* Bold: brand-colour band. */
+.preset-bold #box { background: var(--brand); font-weight: 800; }
+/* Highlight: dark band, the newest word lit up. */
+.preset-highlight #box { background: var(--band); }
+.preset-highlight .w { color: rgba(255, 255, 255, 0.82); }
+.preset-highlight .w.current { color: var(--accent); }
