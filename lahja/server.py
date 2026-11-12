@@ -186,12 +186,16 @@ class App:
                 "dropped": dict(live.cleaner.dropped), "audio_s": round(live.session.samples_in / SR, 3)}
 
     def status(self, stream_id: str) -> dict:
+        info = self.streams.get(stream_id)
+        # Pages subscribed to this stream's captions: overlays in LIVE Studio
+        # or OBS plus the dashboard's own preview.
+        subscribers = self.hub.subscribers(info.token) if info else 0
         live = self.live.get(stream_id)
         if live is None:
-            return {"type": "status", "live": False}
+            return {"type": "status", "live": False, "subscribers": subscribers}
         s = live.session
         return {
-            "type": "status", "live": True, "enabled": live.enabled, "in_speech": s.in_utt,
+            "type": "status", "live": True, "subscribers": subscribers, "enabled": live.enabled, "in_speech": s.in_utt,
             "vad_prob": round(s.vad.last_prob, 2), "audio_s": round(s.samples_in / SR, 1),
             "median_delay_s": round(statistics.median(live.delays), 2) if live.delays else None,
             "median_decode_s": round(statistics.median(live.decode_times), 2) if live.decode_times else None,
@@ -290,13 +294,29 @@ def create_app(cfg: dict, backend: Backend | None = None) -> FastAPI:
         info = state.streams[state.by_token[token]]
         await ws.send_json({"type": "style", **info.style})   # current style first
         q = state.hub.subscribe(token)
-        try:
+
+        async def pump():
             while True:
-                msg = await q.get()
-                await ws.send_json(msg)
-        except (WebSocketDisconnect, RuntimeError):
-            pass
+                await ws.send_json(await q.get())
+
+        async def watch():
+            # Overlays never send anything; receive() returns when the page closes,
+            # so a closed page stops counting as a subscriber at once.
+            while (await ws.receive())["type"] != "websocket.disconnect":
+                pass
+
+        tasks = [asyncio.create_task(pump()), asyncio.create_task(watch())]
+        try:
+            done, pending = await asyncio.wait(tasks, return_when=asyncio.FIRST_COMPLETED)
+            for t in pending:
+                t.cancel()
+            for t in done:
+                exc = t.exception()
+                if exc is not None and not isinstance(exc, (WebSocketDisconnect, RuntimeError)):
+                    log.warning("caption socket for %s… ended with %r", token[:4], exc)
         finally:
+            for t in tasks:
+                t.cancel()
             state.hub.unsubscribe(token, q)
 
     @app.websocket("/ws/audio/{stream_id}")
@@ -309,12 +329,12 @@ def create_app(cfg: dict, backend: Backend | None = None) -> FastAPI:
         await ws.accept()
         if stream_id in state.live:   # a reloaded dashboard replaces the old session
             await state.stop_stream(stream_id)
-        status_task: asyncio.Task | None = None
-
         async def send_status():
             while True:
-                await asyncio.sleep(1.0)
                 await ws.send_json(state.status(stream_id))
+                await asyncio.sleep(1.0)
+
+        status_task = asyncio.create_task(send_status())
 
         try:
             while True:
@@ -335,8 +355,6 @@ def create_app(cfg: dict, backend: Backend | None = None) -> FastAPI:
                     if stream_id in state.live:
                         await state.stop_stream(stream_id)
                     state.start_stream(info, name)
-                    if status_task is None:
-                        status_task = asyncio.create_task(send_status())
                     await ws.send_json({"type": "started", "prompt": state.live[stream_id].session.prompt})
                 elif kind == "stop":
                     summary = await state.stop_stream(stream_id)
@@ -372,8 +390,7 @@ def create_app(cfg: dict, backend: Backend | None = None) -> FastAPI:
         except WebSocketDisconnect:
             pass
         finally:
-            if status_task is not None:
-                status_task.cancel()
+            status_task.cancel()
             if stream_id in state.live:
                 await state.stop_stream(stream_id)
 
