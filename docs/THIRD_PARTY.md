@@ -11,6 +11,8 @@ project.
 | Whisper large-v3-turbo | `openai/whisper-large-v3-turbo` | MIT | Stock baseline |
 | Dialect checkpoint | `oddadmix/whisper-large-v3-turbo-arabic-dialectal-v2` | Per model card | Recogniser; training data not documented (see LIMITATIONS) |
 | Silero VAD v5 | `silero-vad` (PyPI) | MIT | Speech detection |
+| Whisper large-v3 | `openai/whisper-large-v3` | MIT | Neutral drafter for own-recording references (not a compared system) |
+| MMS-300m forced aligner | `MahmoudAshraf/mms-300m-1130-forced-aligner` via `ctc-forced-aligner` 0.3.0 (MahmoudAshraf97, git) | CC BY-NC 4.0 (model) | Reference word times for latency |
 
 ## Datasets (not redistributed; manifests only)
 
@@ -20,6 +22,8 @@ project.
 | Casablanca UAE, Egypt | `UBC-NLP/Casablanca` | CC BY-NC-ND 4.0 |
 | FLEURS Arabic | `google/fleurs` config `ar_eg` | CC BY 4.0 |
 | Mixat (tri) | `sqrk/mixat-tri` | CC BY-NC-SA 4.0 |
+| MUSAN noise and music | OpenSLR SLR17 (music streamed from the official archive; noise via the `FluidInference/musan` mirror) | Public domain (noise); CC licences per file (music) |
+| Dialect checkpoint training transcripts (text only, for the leakage check) | `oddadmix/lahgtna-v3-small` | Not stated on the card |
 
 ## Critic skills and agents (`.claude/`)
 
@@ -35,6 +39,13 @@ system. Each modified file carries a notice stating what changed.
 | `agents/silent-failure-hunter.md` | same | Apache-2.0 | Description and project-specific section rewritten; Sentry references removed |
 | `agents/plan-critic.md` | EveryInc/compound-engineering-plugin @ d8f8e03237bd, ce-doc-review personas (adversarial, feasibility, scope guardian) | MIT | Wrapped in an agent with frontmatter and usage rules; persona text verbatim |
 | `agents/asr-eval-critic.md` | Original | — | — |
+
+## Code
+
+| File | Source | Licence | Changes |
+|---|---|---|---|
+| `tools/third_party/mlx_whisper_convert.py` | ml-explore/mlx-examples @ c1af8c46bd4c, `whisper/convert.py` | MIT (Apple) | None; wrapped by `tools/convert_mlx.py` with strict checks |
+| Alignment logic in `lahja/backends/mlx_backend.py` (`_align`) | Follows `mlx_whisper.timing.find_alignment` (MIT) | MIT | Reuses the encoder output instead of re-encoding |
 
 ## Libraries
 

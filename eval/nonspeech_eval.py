@@ -85,16 +85,18 @@ def main() -> None:
     ap.add_argument("--split", choices=["tune", "test"], required=True)
     ap.add_argument("--name", required=True)
     ap.add_argument("--minutes", type=float, default=None, help="default: the whole split")
+    ap.add_argument("--config", action="append", default=[])
     ap.add_argument("--set", action="append", default=[])
     ap.add_argument("--allow-dirty", action="store_true", help="run from uncommitted code (not reportable)")
     a = ap.parse_args()
 
     require_clean(a.allow_dirty)
     set_id = f"nonspeech_{a.split}"
-    cfg = C.load(sets=a.set)
-    run_dir = new_run(f"phantom-{a.name}", cfg, {"system": "lahja-streaming", "split": set_id, "overrides": a.set})
+    cfg = C.load(*a.config, sets=a.set)
+    run_dir = new_run(f"phantom-{a.name}", cfg, {"system": "lahja-streaming", "split": set_id, "sets": [set_id],
+                                                  "configs": a.config, "overrides": a.set})
     rows = []
-    with server(a.set, log_path=run_dir / "server.log") as base:
+    with server(a.set, a.config, log_path=run_dir / "server.log") as base:
         total_min = a.minutes or sum(json.loads(l)["duration"] for l in
                                      (C.ROOT / "data" / "manifests" / f"{set_id}.jsonl").read_text().splitlines()) / 60 + 1
         for sp in build_sessions(set_id, total_min, session_min=10.0):
