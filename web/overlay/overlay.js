@@ -28,7 +28,8 @@
         if (out.length === MAX_LINES) return out;
         cur = []; len = 0;
       }
-      cur.unshift(w); len += add;
+      len += cur.length ? w.text.length + 1 : w.text.length;
+      cur.unshift(w);
     }
     if (cur.length) out.unshift(cur);
     return out.slice(-MAX_LINES);

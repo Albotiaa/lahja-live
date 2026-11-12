@@ -10,6 +10,8 @@ model:
   ct2_path: models/ct2/turbo-dialectal-v2
   language: ar                     # fixed: the model never switches to translation (FR-04)
   max_tokens_per_pass: 160         # cap per decoding pass, stops runaway loops
+  no_speech_threshold: 0.6         # Whisper's no-speech gate (with logprob_threshold), as in transcribe()
+  logprob_threshold: -1.0
   # Cross-attention heads used for word timing, from the checkpoint's
   # generation_config.json. Without them word times are silently wrong.
   alignment_heads: [[2, 4], [2, 11], [3, 3], [3, 6], [3, 11], [3, 14]]
@@ -30,6 +32,7 @@ streaming:
   max_buffer_s: 15.0               # trim to the last committed word beyond this
   min_audio_s: 0.3                 # no decoding pass on less speech than this
   draft_holdback_s: 0.0            # hide drafts ending this close to the buffer end (0 = report baseline)
+  loop_guard_max_repeats: 3        # cut an n-gram repeated more than this in a row (0 = off)
   prompt: vocabulary               # none | vocabulary  (FR-05)
   prompt_max_tokens: 224
 
@@ -48,3 +51,8 @@ overlay:
 server:
   host: 127.0.0.1
   port: 8765
+  allowed_hosts: ["127.0.0.1", "localhost"]   # Host header allow-list (add the public name when deployed)
+  max_live_streams: 8
+  max_overlays_per_stream: 16
+  pace_slack_s: 2.0                # audio may run this far ahead of real time (network bursts)
+  allow_eval: false                # evaluation-only features: ephemeral streams, named raw logs, detailed /healthz

@@ -19,6 +19,13 @@
       title_hidden: "Captions are hidden",
       text_hidden: "Still listening, but nothing reaches viewers until you show captions again.",
       title_error: "The microphone isn’t available",
+      title_server: "Can’t reach the caption server",
+      text_server: "Check that Lahja Live is running, then reload this page.",
+      title_failing: "Captions are failing",
+      text_failing: e => `Speech is not being turned into captions right now (${e}). Viewers see nothing new.`,
+      title_replaced: "Captions moved to another tab",
+      text_replaced: "This stream was started from another window. Close this tab or start here again.",
+      link_changed: "Your overlay link changed. Copy it again and update LIVE Studio or OBS.",
       text_reconnect: "Lost the connection to the caption server. Trying again…",
       delay: d => `${d.toFixed(1)} s delay`,
       start: "Start captions", stop: "Stop captions", hide: "Hide from viewers", show: "Show to viewers",
@@ -44,6 +51,13 @@
       title_hidden: "الترجمة مخفية",
       text_hidden: "ما زال يستمع، لكن لا يصل شيء للمشاهدين حتى تعيد إظهارها.",
       title_error: "الميكروفون غير متاح",
+      title_server: "تعذر الوصول إلى خادم الترجمة",
+      text_server: "تأكد أن لهجة لايف يعمل ثم أعد تحميل الصفحة.",
+      title_failing: "الترجمة متعطلة",
+      text_failing: e => `الكلام لا يتحول إلى ترجمة الآن (${e}). المشاهدون لا يرون جديدًا.`,
+      title_replaced: "انتقلت الترجمة إلى نافذة أخرى",
+      text_replaced: "شُغّل هذا البث من نافذة أخرى. أغلق هذه النافذة أو شغّل الترجمة هنا من جديد.",
+      link_changed: "تغيّر رابط العرض. انسخه من جديد وحدّثه في LIVE Studio أو OBS.",
       text_reconnect: "انقطع الاتصال بخادم الترجمة. جارٍ إعادة المحاولة…",
       delay: d => `تأخير ${d.toFixed(1)} ث`,
       start: "شغّل الترجمة", stop: "أوقف الترجمة", hide: "إخفاء عن المشاهدين", show: "إظهار للمشاهدين",
@@ -66,7 +80,8 @@
   const S = {
     stream: null, style: { preset: "boxed", size: 1, position: "middle" },
     wsReady: false, connLost: false, capturing: false, started: false, hidden: false,
-    micError: null, status: {}, copied: safeGet("lahja.copied") === "1",
+    micError: null, serverError: false, replaced: false, linkChanged: false,
+    status: {}, copied: safeGet("lahja.copied") === "1",
   };
 
   function render() {
@@ -76,7 +91,14 @@
     $("lang").textContent = t("lang");
 
     let pill = "", label = t("state_ready"), title = t("title_ready"), text = t("text_ready");
-    if (S.micError) { pill = "error"; label = t("state_error"); title = t("title_error"); text = S.micError; }
+    const failing = S.started && (S.status.engine_ok === false || S.status.recent_error || S.status.live === false);
+    if (S.serverError) { pill = "error"; label = t("state_error"); title = t("title_server"); text = t("text_server"); }
+    else if (S.micError) { pill = "error"; label = t("state_error"); title = t("title_error"); text = S.micError; }
+    else if (S.replaced) { pill = "error"; label = t("state_error"); title = t("title_replaced"); text = t("text_replaced"); }
+    else if (failing) {
+      pill = "error"; label = t("state_error"); title = t("title_failing");
+      text = t("text_failing", S.status.engine_ok === false ? "engine stopped" : (S.status.recent_error || "session lost"));
+    }
     else if (S.capturing && S.connLost) { pill = "error"; label = t("state_reconnect"); title = t("title_live"); text = t("text_reconnect"); }
     else if (S.capturing && !S.started) { label = t("state_starting"); }
     else if (S.started && S.hidden) { pill = "hidden-state"; label = t("state_hidden"); title = t("title_hidden"); text = t("text_hidden"); }
@@ -103,7 +125,7 @@
     const overlays = Math.max(0, (S.status.subscribers || 0) - 1);   // minus this page's preview
     $("step-link").classList.toggle("done", S.copied || overlays > 0);
     $("step-overlay").classList.toggle("done", overlays > 0);
-    $("overlay-state").textContent = overlays > 0 ? t("s2_ok", overlays) : t("s2_wait");
+    $("overlay-state").textContent = S.linkChanged ? t("link_changed") : (overlays > 0 ? t("s2_ok", overlays) : t("s2_wait"));
     $("step-live").classList.toggle("done", S.started && !S.hidden);
     $("live-note").textContent = S.started && !S.hidden ? t("s3_ok") : t("s3_note");
 
@@ -118,8 +140,11 @@
   async function ensureStream() {
     const saved = JSON.parse(safeGet("lahja.stream") || "null");
     if (saved) {
-      const r = await fetch(`/api/streams/${saved.stream_id}?key=${encodeURIComponent(saved.key)}`);
+      const r = await fetch(`/api/streams/${saved.stream_id}`, { headers: { Authorization: `Bearer ${saved.key}` } });
       if (r.ok) return { ...(await r.json()), key: saved.key };
+      if (r.status !== 403 && r.status !== 404) throw new Error(`server error ${r.status}`);
+      // The server no longer knows this stream: make a new one and say the link changed.
+      S.linkChanged = true; S.copied = false; safeSet("lahja.copied", "0");
     }
     const r = await fetch("/api/streams", { method: "POST" });
     if (!r.ok) throw new Error(`server error ${r.status}`);
@@ -134,9 +159,10 @@
 
   function connect() {
     const proto = location.protocol === "https:" ? "wss:" : "ws:";
-    ws = new WebSocket(`${proto}//${location.host}/ws/audio/${S.stream.stream_id}?key=${encodeURIComponent(S.stream.key)}`);
+    ws = new WebSocket(`${proto}//${location.host}/ws/audio/${S.stream.stream_id}`);
     ws.binaryType = "arraybuffer";
     ws.onopen = () => {
+      ws.send(JSON.stringify({ type: "auth", key: S.stream.key }));   // the key never goes in a URL
       S.wsReady = true; S.connLost = false; retry = 500;
       while (queue.length) ws.send(JSON.stringify(queue.shift()));
       if (S.capturing) { S.started = false; send({ type: "start" }); }
@@ -145,6 +171,8 @@
     ws.onmessage = ev => {
       let m; try { m = JSON.parse(ev.data); } catch { return; }
       if (m.type === "status") { S.status = m; render(); }
+      else if (m.type === "replaced") { S.replaced = true; stop(false); }
+      else if (m.type === "error") { console.warn("[lahja]", m.for, m.message); if (m.for === "start") { S.micError = m.message; stop(false); } }
       else if (m.type === "started") {
         S.started = true;
         if (S.hidden) send({ type: "captions", on: false });
@@ -155,8 +183,9 @@
         $("vocab-status").textContent = m.prompt && kept < n ? t("vocab_cut", kept, n) : t("vocab_saved", n);
       }
     };
-    ws.onclose = () => {
+    ws.onclose = ev => {
       S.wsReady = false; S.started = false; S.connLost = true; render();
+      if (ev.code === 4409 || ev.code === 4403) return;   // replaced by another tab, or key refused: do not fight it
       setTimeout(connect, retry); retry = Math.min(retry * 2, 8000);
     };
   }
@@ -165,7 +194,8 @@
   let ctx = null, media = null, node = null;
 
   async function start() {
-    S.micError = null; S.capturing = true; S.started = false; render();
+    S.micError = null; S.replaced = false; S.capturing = true; S.started = false; render();
+    if (!ws || ws.readyState === WebSocket.CLOSED) connect();
     try {
       const deviceId = $("mic").value;
       media = await navigator.mediaDevices.getUserMedia({ audio: {
@@ -240,7 +270,7 @@
   (async () => {
     render();
     try { S.stream = await ensureStream(); }
-    catch (e) { S.micError = lang === "ar" ? "تعذر الوصول إلى خادم الترجمة." : "Can’t reach the caption server."; render(); return; }
+    catch (e) { S.serverError = true; render(); return; }
     S.style = { ...S.style, ...(S.stream.style || {}) };
     $("vocabulary").value = (S.stream.vocabulary || []).join("\n");
     $("mask").checked = !!S.stream.mask;

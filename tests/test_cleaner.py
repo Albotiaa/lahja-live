@@ -49,3 +49,32 @@ def test_profanity_mask_only_when_enabled(tmp_path):
     assert c.clean([w("كلبة")])[0].text == "****"
     assert c.clean([w("وكلبة")])[0].text == "*****"   # with a clitic prefix
     assert c.clean([w("كلبات")])[0].text == "كلبات"   # different word, untouched
+
+
+def test_blocklisted_phrase_split_across_commit_and_drafts_is_caught(tmp_path):
+    c = cleaner(tmp_path, blocklist="اشتركوا في القناة\n")
+    commit, drafts = c.clean_update([w("هلا"), w("اشتركوا"), w("في")], [w("القناة")])
+    assert [x.text for x in commit] == ["هلا"] and drafts == []
+
+
+def test_blocklisted_phrase_split_across_updates_hides_the_rest(tmp_path):
+    c = cleaner(tmp_path, blocklist="اشتركوا في القناة\n")
+    c.clean_update([w("اشتركوا")], [])            # already on screen, cannot be taken back
+    commit, _ = c.clean_update([w("في"), w("القناة"), w("يا")], [])
+    assert [x.text for x in commit] == ["يا"]
+
+
+def test_draft_drops_are_not_counted(tmp_path):
+    c = cleaner(tmp_path, min_word_prob=0.5)
+    for _ in range(4):
+        c.clean_update([], [w("مم", 0.2)])
+    c.clean_update([w("مم", 0.2)], [])
+    assert c.dropped["low_prob"] == 1
+
+
+def test_missing_list_file_is_an_error(tmp_path):
+    import pytest
+    cfg = copy.deepcopy(C.load())
+    cfg["cleaner"]["blocklist"] = str(tmp_path / "nope.txt")
+    with pytest.raises(FileNotFoundError):
+        Cleaner(cfg)

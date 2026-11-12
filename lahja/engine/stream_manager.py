@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from lahja.engine.loopguard import collapse_loops
 from lahja.engine.policy import LocalAgreement
 from lahja.engine.prompt import build_prompt
 from lahja.words import Word
@@ -28,6 +29,8 @@ from lahja.words import Word
 SR = 16000
 HISTORY_S = 3.0
 SAFETY_FLUSH_S = 28.0   # Whisper's window is 30 s; never let a buffer reach it
+TRIM_MARGIN_S = 0.5
+MAX_PENDING_FINALS = 8  # closed utterances waiting to be decoded; beyond this the oldest is dropped (counted)
 
 
 @dataclass
@@ -38,6 +41,7 @@ class Job:
     start_sample: int
     prompt: str | None
     created: float = field(default_factory=time.monotonic)
+    session: object | None = None   # set by the engine: results go back to this exact session
 
     @property
     def end_s(self) -> float:
@@ -53,6 +57,7 @@ class Update:
     audio_end_s: float     # stream time of the end of the decoded audio
     decode_s: float
     seq: int
+    no_speech_skip: bool = False   # the backend judged the buffer non-speech and returned nothing
 
 
 class StreamSession:
@@ -67,6 +72,7 @@ class StreamSession:
         self.prompt_max_tokens = int(s.get("prompt_max_tokens", 224))
         self.clear_after = float(cfg["overlay"]["clear_after_silence_s"])
         self.draft_holdback_s = float(s.get("draft_holdback_s", 0.0))
+        self.loop_max_repeats = int(s.get("loop_guard_max_repeats", 3))
         self.policy = LocalAgreement(int(s.get("agreement_n", 2)))
 
         self.samples_in = 0
@@ -83,6 +89,9 @@ class StreamSession:
         self.prompt: str | None = None
         self.seq = 0
         self.passes = 0
+        self.decode_failures = 0
+        self.dropped_finals = 0      # closed utterances never decoded (failure or overload)
+        self.no_speech_skips = 0
 
     # ------------------------------------------------------------ input
     def set_vocabulary(self, words: list[str]) -> None:
@@ -106,11 +115,11 @@ class StreamSession:
             if ev.kind == "start" and not self.in_utt:
                 self.in_utt = True
                 self._cleared = False
-                self.buf_start = ev.sample
-                self.buf = self._hist_slice(ev.sample, self.samples_in)
+                self.buf_start = max(ev.sample, self._hist_start)
+                self.buf = self._hist_slice(self.buf_start, self.samples_in)
             elif ev.kind == "end" and self.in_utt:
                 end = max(ev.sample, self.buf_start)
-                self.finals.append((self.buf[: end - self.buf_start].copy(), self.buf_start))
+                self._queue_final(self.buf[: end - self.buf_start].copy(), self.buf_start)
                 self.in_utt = False
                 self.buf = np.zeros(0, dtype=np.float32)
                 self.last_speech_end_s = end / SR
@@ -118,13 +127,13 @@ class StreamSession:
             self._dirty = True
             if len(self.buf) >= int(SAFETY_FLUSH_S * SR):
                 # Nothing was committed for almost 30 s: close the utterance here.
-                self.finals.append((self.buf.copy(), self.buf_start))
+                self._queue_final(self.buf.copy(), self.buf_start)
                 self.buf_start += len(self.buf)
                 self.buf = np.zeros(0, dtype=np.float32)
 
     def end_of_stream(self) -> None:
         if self.in_utt:
-            self.finals.append((self.buf.copy(), self.buf_start))
+            self._queue_final(self.buf.copy(), self.buf_start)
             self.in_utt = False
             self.buf = np.zeros(0, dtype=np.float32)
             self.last_speech_end_s = self.samples_in / SR
@@ -142,14 +151,28 @@ class StreamSession:
             return Job(self.stream_id, "partial", self.buf.copy(), self.buf_start, self.prompt)
         return None
 
-    def apply(self, job: Job, words_rel: list[Word], decode_s: float) -> Update:
+    def _queue_final(self, audio: np.ndarray, start: int) -> None:
+        if len(audio) < self.min_audio:
+            # Too short to decode reliably (Whisper would see 30 s of padding):
+            # commit what the viewer already saw instead, via an empty final.
+            audio = np.zeros(0, dtype=np.float32)
+        self.finals.append((audio, start))
+        while len(self.finals) > MAX_PENDING_FINALS:
+            self.finals.popleft()
+            self.dropped_finals += 1
+
+    def apply(self, job: Job, words_rel: list[Word], decode_s: float, no_speech_skip: bool = False) -> Update:
         self.passes += 1
+        self.no_speech_skips += int(no_speech_skip)
         offset = job.start_sample / SR
         words = [w.shifted(offset) for w in words_rel]
+        if self.loop_max_repeats > 0:
+            words = collapse_loops(words, self.loop_max_repeats)
         if job.kind == "final":
             if self.finals and self.finals[0][1] == job.start_sample:
                 self.finals.popleft()
-            commit, drafts = self.policy.flush(words), []
+            # An empty final (too short, or its decode failed) commits the last drafts.
+            commit, drafts = (self.policy.flush(words) if len(job.audio) else self.policy.flush()), []
         else:
             commit, drafts = self.policy.update(words)
             self._maybe_trim()
@@ -159,12 +182,14 @@ class StreamSession:
                 cutoff = job.end_s - self.draft_holdback_s
                 drafts = [w for w in drafts if w.end <= cutoff]
         self.seq += 1
-        return Update(self.stream_id, job.kind, commit, drafts, job.end_s, decode_s, self.seq)
+        return Update(self.stream_id, job.kind, commit, drafts, job.end_s, decode_s, self.seq, no_speech_skip)
 
     def _maybe_trim(self) -> None:
         if not self.in_utt or len(self.buf) <= self.max_buffer:
             return
-        cut = int(round(self.policy.last_committed_end * SR))
+        # Keep a margin before the committed end: word end times are approximate,
+        # and the overlap rules remove the re-decoded tail.
+        cut = int(round((self.policy.last_committed_end - TRIM_MARGIN_S) * SR))
         drop = cut - self.buf_start
         if 0 < drop < len(self.buf):
             self.buf = self.buf[drop:]

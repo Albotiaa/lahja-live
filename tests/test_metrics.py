@@ -37,3 +37,11 @@ def test_word_latency_matches_reference_words():
     assert res.matched == 2
     assert res.draft == pytest.approx([0.6, 0.2])
     assert res.commit == pytest.approx([1.6, 1.2])
+
+
+def test_untrusted_reference_words_give_no_latency_but_keep_alignment():
+    updates = [Update(1.0, [], ["والله", "اليوم"]), Update(2.0, ["والله", "اليوم"], [])]
+    tl = replay_timeline(updates)
+    res = word_latency(tl, ["والله", "اليوم"], [0.4, 0.8], [True, False])
+    assert res.draft == pytest.approx([0.6])
+    assert res.ref_words == 1

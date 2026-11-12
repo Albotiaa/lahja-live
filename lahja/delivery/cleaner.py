@@ -29,7 +29,7 @@ def _read_list(path: str | Path | None) -> list[str]:
         return []
     p = resolve_path(path)
     if not p.exists():
-        return []
+        raise FileNotFoundError(f"cleaner list not found: {p}")
     out = []
     for line in p.read_text(encoding="utf-8").splitlines():
         line = line.split("#", 1)[0].strip()
@@ -62,50 +62,70 @@ class Cleaner:
         )
         self.profanity = {for_scoring(p) for p in _read_list(c.get("profanity_list"))}
         self.dropped: Counter[str] = Counter()
+        self._tail: list[str] = []   # normalised keys of recently committed words (for phrase matching only)
+        self._longest = max((len(p) for p in self.blocklist), default=0)
 
     def _is_profane(self, key: str) -> bool:
         if key in self.profanity:
             return True
         return any(key.startswith(p) and key[len(p):] in self.profanity for p in _CLITIC_PREFIXES)
 
-    def _drop_blocklisted(self, words: list[Word]) -> list[Word]:
-        if not self.blocklist:
-            return words
-        keys = [for_scoring(w.text) for w in words]
-        keep = [True] * len(words)
+    def _blocklist_mask(self, keys: list[str], prefix: int) -> list[bool]:
+        """keep-flags for keys[prefix:]; keys[:prefix] is already-shown context
+        that can complete a phrase but is never itself removed."""
+        keep = [True] * len(keys)
         i = 0
-        while i < len(words):
-            hit = 0
-            for phrase in self.blocklist:
-                n = len(phrase)
-                if tuple(keys[i:i + n]) == phrase:
-                    hit = n
-                    break
-            if hit:
-                for j in range(i, i + hit):
+        while i < len(keys):
+            hit = next((len(p) for p in self.blocklist if tuple(keys[i:i + len(p)]) == p), 0)
+            if hit and i + hit > prefix:
+                for j in range(max(i, prefix), i + hit):
                     keep[j] = False
-                self.dropped["blocklist"] += hit
                 i += hit
             else:
                 i += 1
-        return [w for w, k in zip(words, keep) if k]
+        return keep[prefix:]
 
-    def clean(self, words: list[Word]) -> list[CleanWord]:
+    def _filter(self, words: list[Word], count: bool) -> list[Word]:
         kept = []
         for w in words:
             if w.prob < self.min_prob:
-                self.dropped["low_prob"] += 1
+                if count:
+                    self.dropped["low_prob"] += 1
             else:
                 kept.append(w)
-        kept = self._drop_blocklisted(kept)
+        return kept
+
+    def _render(self, words: list[Word], count: bool) -> list[CleanWord]:
         out = []
-        for w in kept:
+        for w in words:
             text = for_display(w.text)
             if not text:
-                self.dropped["empty"] += 1
                 continue
             if self.mask and self._is_profane(for_scoring(text)):
                 text = "*" * len(text)
-                self.dropped["masked"] += 1  # shown, but masked
+                if count:
+                    self.dropped["masked"] += 1  # shown, but masked
             out.append(CleanWord(text, is_latin(text), w.start, w.end, w.prob))
         return out
+
+    def clean_update(self, commit: list[Word], drafts: list[Word]) -> tuple[list[CleanWord], list[CleanWord]]:
+        """Clean one engine update. Block-listed phrases are matched across the
+        commit/draft boundary and against the last few committed words, so a
+        phrase split over two updates is still caught (the part already on
+        screen cannot be taken back). Drops are counted on committed words only:
+        drafts are re-sent on every pass."""
+        c, d = self._filter(commit, True), self._filter(drafts, False)
+        if self.blocklist:
+            ctx = self._tail[-(self._longest - 1):] if self._longest > 1 else []
+            keys = ctx + [for_scoring(w.text) for w in c + d]
+            keep = self._blocklist_mask(keys, len(ctx))
+            kc, kd = keep[:len(c)], keep[len(c):]
+            self.dropped["blocklist"] += kc.count(False)
+            c = [w for w, k in zip(c, kc) if k]
+            d = [w for w, k in zip(d, kd) if k]
+        self._tail = (self._tail + [for_scoring(w.text) for w in commit])[-16:]
+        return self._render(c, True), self._render(d, False)
+
+    def clean(self, words: list[Word]) -> list[CleanWord]:
+        """Clean a list of committed words on their own (offline use and tests)."""
+        return self.clean_update(words, [])[0]

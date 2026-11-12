@@ -1,0 +1,24 @@
+{
+  "run_id": "20261112-130143-offline-stock-40f0bbe7",
+  "name": "offline-stock",
+  "started": "2026-11-12T13:01:43",
+  "config_sha1": "40f0bbe7",
+  "git": {
+    "commit": "306a4212fd2df2b3183f98598590c2a3ab6147e0",
+    "dirty": true
+  },
+  "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "processor": "arm",
+    "python": "3.13.5"
+  },
+  "system": "offline stock",
+  "sets": [
+    "gulf_sada22",
+    "gulf_casablanca_uae",
+    "egy_casablanca",
+    "msa_fleurs",
+    "cs_mixat_tri"
+  ],
+  "limit": null
+}

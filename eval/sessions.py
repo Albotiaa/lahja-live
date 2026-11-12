@@ -47,23 +47,24 @@ def build_sessions(set_id: str, minutes: float, session_min: float = 5.0) -> lis
     paths, budget, k = [], minutes * 60, 0
     idx = 0
     while budget > 0 and idx < len(order):
-        parts, utts, t = [np.zeros(int(0.8 * SR), np.float32)], [], 0.8
+        parts, utts, t = [np.zeros(int(0.8 * SR), np.float32)], [], int(0.8 * SR) / SR
         while t < session_min * 60 and idx < len(order) and budget > 0:
             it = items[order[idx]]
             idx += 1
             audio, sr = sf.read(ROOT / it["audio"], dtype="float32")
             words = aligned.get(it["id"])
             utts.append({
-                "id": it["id"], "offset": round(t, 3), "duration": it["duration"], "text": it["text"],
+                "id": it["id"], "offset": round(t, 3), "duration": it["duration"], "text": it.get("text", ""),
+                "kind": it.get("kind"),
                 "meta": it.get("meta", {}),
                 "words": [{**w, "start": round(w["start"] + t, 3), "end": round(w["end"] + t, 3)} for w in words] if words else None,
             })
             parts.append(audio)
             t += len(audio) / SR
             budget -= len(audio) / SR
-            gap = rng.uniform(0.4, 1.6)
-            parts.append(np.zeros(int(gap * SR), np.float32))
-            t += gap
+            gap_n = int(rng.uniform(0.4, 1.6) * SR)
+            parts.append(np.zeros(gap_n, np.float32))
+            t += gap_n / SR
         parts.append(np.zeros(int(1.5 * SR), np.float32))   # tail so the last utterance closes
         name = f"{set_id}-s{k:02d}"
         wav = out_dir / f"{name}.wav"

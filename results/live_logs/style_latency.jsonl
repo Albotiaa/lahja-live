@@ -1,2 +1,5 @@
 {"stream_id": "3e681bc5", "sent_ms": 1794476396769.0, "applied_ms": 1794476396788.0, "latency_ms": 19.0}
 {"stream_id": "3e681bc5", "sent_ms": 1794476397124.0, "applied_ms": 1794476397147.0, "latency_ms": 23.0}
+{"stream_id": "3e681bc5", "sent_ms": 1794477513316.0, "applied_ms": 1794477513339.0, "latency_ms": 23.0}
+{"stream_id": "3e681bc5", "sent_ms": 1794477514170.0, "applied_ms": 1794477514182.0, "latency_ms": 12.0}
+{"stream_id": "8092ef6b18a2f629", "sent_ms": 5000.0, "applied_ms": 5021.0, "latency_ms": 21.0}

@@ -8,6 +8,13 @@ state them plainly. Each entry says what is limited, why, and what it affects.
 - PR-01, PR-02 and PR-06 are defined on an NVIDIA L4. Until an L4 run is
   made, latency and capacity are reported for the MacBook Pro M4 Pro only
   and are not claims about the L4.
+- The L4 backend (`lahja/backends/faster_whisper_backend.py`) is written but
+  untested: it cannot run on Apple Silicon.
+- The Mac backend decodes streams one after another (MLX has no batched
+  decode with per-stream prompts), so Mac capacity understates what batching
+  on a GPU would allow.
+- Offline baseline speed (real-time factor) is not reported: the baselines
+  shared the GPU with the forced aligner while they ran.
 
 ## Data
 
@@ -27,6 +34,11 @@ state them plainly. Each entry says what is limited, why, and what it affects.
 - **MSA set.** The report names Common Voice; FLEURS `ar_eg` (CC BY 4.0) is
   used as the MSA test set because Common Voice 27.0 is distributed only
   through Mozilla Data Collective under a personal account.
+
+- **Reference artifacts.** SADA references keep the annotation token
+  غيرواضح ("unclear") in 11 of 639 test utterances (13 tokens, about 0.2% of
+  reference words); it was not removed, so Gulf (SADA) CER is very slightly
+  pessimistic for every system alike.
 
 ## Method
 
