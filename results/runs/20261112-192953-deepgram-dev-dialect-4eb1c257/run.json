@@ -1,0 +1,34 @@
+{
+  "run_id": "20261112-192953-deepgram-dev-dialect-4eb1c257",
+  "name": "deepgram-dev-dialect",
+  "started": "2026-11-12T19:29:53",
+  "config_sha1": "4eb1c257",
+  "git": {
+    "commit": "d5086f083f7192aeb4d192d67ac3b27910bcab0a",
+    "dirty": false
+  },
+  "hashes": {
+    "for_scoring": "ee5d6cdef853752e",
+    "metrics": "1802e0d098b0662b",
+    "default_config": "784c6b5ba4707c02",
+    "manifest:gulf_sada22_dev": "d2373e37936976b9",
+    "align:gulf_sada22_dev": "missing",
+    "manifest:egy_casablanca_dev": "4fdf7c0a4f722829",
+    "align:egy_casablanca_dev": "missing",
+    "manifest:msa_fleurs_dev": "99d37909c92718d4",
+    "align:msa_fleurs_dev": "missing"
+  },
+  "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "processor": "arm",
+    "python": "3.13.5"
+  },
+  "system": "deepgram nova-3 streaming",
+  "sets": [
+    "gulf_sada22_dev",
+    "egy_casablanca_dev",
+    "msa_fleurs_dev"
+  ],
+  "minutes_per_set": 3.0,
+  "finished": "2026-11-12T19:41:04"
+}

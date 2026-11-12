@@ -147,6 +147,12 @@ def loop_stats(run_name: str, set_id: str) -> tuple[int, float] | None:
     return len(loop), (sum(r["char_edits"] for r in loop) / tot if tot else 0.0)
 
 
+def ucer(v: dict) -> float | None:
+    """Streaming CER as in the main streaming table: the utterance-attributed estimate when present."""
+    bb = (v.get("block_bootstrap") or {}).get("cer")
+    return bb["estimate"] if bb else v.get("cer")
+
+
 def dg_run() -> Path | None:
     """The Deepgram test run (system 4): deepgram-ar or deepgram-multi, whichever exists."""
     for m_ in ("ar", "multi"):
@@ -446,7 +452,7 @@ def section5(doc):
         ["1", "Stock Whisper large-v3-turbo, offline, one pass per utterance", "Reference point"],
         ["2", "Dialect checkpoint, offline, same settings", "Effect of dialect adaptation (1 vs 2)"],
         ["3", "Lahja Live streaming pipeline on the same audio", "Cost of streaming (2 vs 3)"],
-        ["4", "Deepgram Nova-3 streaming, same sessions and clock", "Commercial comparison (pending, Section 9.3)"],
+        ["4", "Deepgram Nova-3 streaming, same sessions and clock", "Commercial comparison (Section 9.3)" + ("" if dg_run() else ", pending")],
     ])
     para(doc, f"Table {t} lists the four systems. Systems 1 and 2 decode each utterance on its own with full "
               "context, which no live system can do, so they bound what streaming can reach with the same model.")
@@ -869,7 +875,7 @@ def section9(doc):
     if fm:
         t = table(doc, "Streaming pipeline (system 3) on the test sets, M4 Pro, final configuration.",
                   ["Test set", "Sessions", "CER %", "Draft median s", "Draft p95 s", "Commit median s", "Rewritten %",
-                   "Matched %"], stream_rows(fm), "Intervals: block bootstrap within sessions (95%). Public data, "
+                   "Matched %"], stream_rows(fm), "CER over the utterances that committed words are attributed to by audio time (the same estimate is used in every streaming table). Intervals: block bootstrap within sessions (95%). Public data, "
                                                   "used as a proxy for live-stream speech.")
         f_lat = figure(doc, "latency_ecdf", "Cumulative share of reference words by draft latency on the test sets "
                                          "(M4 Pro); the dashed lines mark the PR-01 limits.")
@@ -884,7 +890,7 @@ def section9(doc):
             over = [LABEL[s] for s in SETS if s in dmed and dmed[s] > 1.5]
             rw = [v["rewrite_share"] for v in sv.values() if v.get("rewrite_share") is not None]
             p95 = {s: v["draft_latency_s"]["p95"] for s, v in sv.items() if v["draft_latency_s"]["p95"] is not None}
-            cer_ok = [LABEL[s] for s in SETS if s in sv and sv[s]["cer"] is not None and sv[s]["cer"] <= 0.15]
+            cer_ok = [LABEL[s] for s in SETS if s in sv and ucer(sv[s]) is not None and ucer(sv[s]) <= 0.15]
             para(doc, f"Median draft latency ranges from {min(dmed.values()):.2f} to {max(dmed.values()):.2f} s. The "
                       "point estimate is within the 1.5 s target of PR-01 on " + (join(under) if under else "no set") +
                       (" and above it on " + join(over) if over else "") + ", and every set stays far below the 3 s "
@@ -957,9 +963,9 @@ def section9(doc):
         dm = metrics(dg.name.split("-", 2)[2].rsplit("-", 1)[0])
         fm2 = metrics("stream-final")
         better = [LABEL[s_] for s_ in SETS if s_ in (dm.get("sets") or {}) and s_ in (fm2.get("sets") or {})
-                  and fm2["sets"][s_]["cer"] < dm["sets"][s_]["cer"]]
+                  and ucer(fm2["sets"][s_]) < ucer(dm["sets"][s_])]
         worse = [LABEL[s_] for s_ in SETS if s_ in (dm.get("sets") or {}) and s_ in (fm2.get("sets") or {})
-                 and fm2["sets"][s_]["cer"] > dm["sets"][s_]["cer"]]
+                 and ucer(fm2["sets"][s_]) > ucer(dm["sets"][s_])]
         dev_txt = ""
         for m_ in ("ar", "multi", "dialect"):
             dd = metrics(f"deepgram-dev-{m_}")
@@ -986,11 +992,11 @@ def section9(doc):
         for s in SETS:
             a, f = (am.get("sets") or {}).get(s), (fm.get("sets") or {}).get(s)
             if a and f:
-                rows.append([LABEL[s], pc(f["cer"]), pc(a["cer"])])
+                rows.append([LABEL[s], pc(ucer(f)), pc(ucer(a))])
         t = table(doc, "CER (%) with and without the loop guard (10 minutes per set).",
                   ["Test set", "Loop guard on", "Loop guard off"], rows,
                   "Descriptive only; differences smaller than run-to-run variation cannot be interpreted.")
-        diffs = {s: (am["sets"][s]["cer"] - fm["sets"][s]["cer"]) for s in SETS
+        diffs = {s: (ucer(am["sets"][s]) - ucer(fm["sets"][s])) for s in SETS
                  if s in (am.get("sets") or {}) and s in (fm.get("sets") or {})}
         big = max(diffs, key=lambda k: abs(diffs[k])) if diffs else None
         para(doc, f"Table {t} shows the loop guard's effect on the test sets. Switching it off changes CER by "
@@ -1044,8 +1050,22 @@ def section9(doc):
         t = table(doc, "Concurrent streams on the M4 Pro (Egyptian sessions).",
                   ["Streams", "Draft median s", "Draft p95 s", "CER %", "Meets PR-01"], rows,
                   "The Mac decodes streams one after another; PR-06 is defined on an L4 and is not judged here.")
-        para(doc, f"Table {t} shows how latency grows when streams share the single decoding worker on the Mac. "
-                  "The L4 figure that PR-06 asks for needs batched decoding on the GPU and remains open.")
+        bn = cm.get("by_n", {})
+        one, two = bn.get("1"), bn.get("2")
+        txt = f"Table {t} shows how latency grows when streams share the single decoding worker on the Mac. "
+        if one and two:
+            txt += (f"With one stream the 3-minute Egyptian session has a median draft latency of "
+                    f"{one['draft_latency_s']['median']:.2f} s and a 95th percentile of "
+                    f"{one['draft_latency_s']['p95']:.2f} s; a second stream raises them to "
+                    f"{two['draft_latency_s']['median']:.2f} s and {two['draft_latency_s']['p95']:.2f} s, because each "
+                    f"stream now gets fewer decoding passes ({one.get('passes_per_stream_min', 0):.0f} against "
+                    f"{two.get('passes_per_stream_min', 0):.0f} per stream-minute). " +
+                    ("By the point rule no stream count meets PR-01 on the Mac: even one stream misses the 2.5 s "
+                     "tail on this session, as the Egyptian test set did. " if not cm.get("capacity_meeting_pr01") else
+                     f"By the point rule the Mac serves {cm['capacity_meeting_pr01']} stream(s) within PR-01. "))
+        txt += ("The L4 figure that PR-06 asks for needs batched decoding on the GPU, where several buffers share one "
+                "encoder pass, and remains open.")
+        para(doc, txt)
     else:
         para(doc, "Capacity with concurrent streams: pending.")
     para(doc, "Style changes reached the overlay 19 and 23 ms after the click in a manual Chrome check of two "

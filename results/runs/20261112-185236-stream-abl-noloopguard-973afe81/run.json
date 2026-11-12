@@ -1,0 +1,47 @@
+{
+  "run_id": "20261112-185236-stream-abl-noloopguard-973afe81",
+  "name": "stream-abl-noloopguard",
+  "started": "2026-11-12T18:52:36",
+  "config_sha1": "973afe81",
+  "git": {
+    "commit": "0fa49d00e4ed7ae2366227c0098e18c920f44029",
+    "dirty": false
+  },
+  "hashes": {
+    "for_scoring": "ee5d6cdef853752e",
+    "metrics": "1802e0d098b0662b",
+    "default_config": "784c6b5ba4707c02",
+    "manifest:gulf_sada22": "36a7572d6f5ce30b",
+    "align:gulf_sada22": "5e5af3b050200ce4",
+    "manifest:gulf_casablanca_uae": "cc0835696044a25d",
+    "align:gulf_casablanca_uae": "b25991a909053177",
+    "manifest:egy_casablanca": "69ea76e76a8ae801",
+    "align:egy_casablanca": "32d953000cd8179e",
+    "manifest:msa_fleurs": "8edb10e12dec5908",
+    "align:msa_fleurs": "6655d52f00a6e4e0",
+    "manifest:cs_mixat_tri": "43d8c9637e1d23e9",
+    "align:cs_mixat_tri": "b689bd601c4a97e4"
+  },
+  "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "processor": "arm",
+    "python": "3.13.5"
+  },
+  "system": "lahja-streaming",
+  "sets": [
+    "gulf_sada22",
+    "gulf_casablanca_uae",
+    "egy_casablanca",
+    "msa_fleurs",
+    "cs_mixat_tri"
+  ],
+  "configs": [
+    "configs/final.yaml"
+  ],
+  "minutes_per_set": 10.0,
+  "session_min": 3.0,
+  "overrides": [
+    "streaming.loop_guard_max_repeats=0"
+  ],
+  "finished": "2026-11-12T19:53:04"
+}
