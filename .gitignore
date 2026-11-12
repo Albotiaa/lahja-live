@@ -28,3 +28,7 @@ results/live_logs/
 PROGRESS.md
 PROGRESS.html
 PROGRESS.tmp
+
+# Agent worktrees and live progress state
+.claude/worktrees/
+results/progress.json

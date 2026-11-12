@@ -1,0 +1,217 @@
+{
+  "split": "nonspeech_tune",
+  "hours": 1.005,
+  "poisson": {
+    "events": 12,
+    "hours": 1.005363888888889,
+    "rate": 11.935976746949004,
+    "ci95": [
+      6.167493359618264,
+      20.849749309519492
+    ],
+    "upper95_one_sided": 19.338837951900786,
+    "lower95_one_sided": 6.887269962757095
+  },
+  "pr05_verdict": "not met",
+  "by_kind": {
+    "music": 12
+  },
+  "sources_with_phantom": [
+    "ns-music-music-fma-0002",
+    "ns-music-music-fma-0003",
+    "ns-music-music-fma-0120"
+  ],
+  "on_screen_share": 0.01422,
+  "phantom_captions": 12,
+  "phantom_captions_per_hour": 11.94,
+  "phantom_words_per_hour": 30.83,
+  "errors": 0,
+  "decode_failures": 0,
+  "dropped_finals": 0,
+  "undecoded_finals": 0,
+  "no_speech_skips": 0,
+  "hub_dropped": 0,
+  "valid": true,
+  "sessions": [
+    {
+      "session": "nonspeech_tune-s00",
+      "audio_s": 619.249,
+      "content_s": 600.0,
+      "kinds": [
+        "music",
+        "noise",
+        "roomtone"
+      ],
+      "captions": 1,
+      "committed_words": 1,
+      "on_screen_s": 2.62,
+      "by_kind": {
+        "music": 1
+      },
+      "sources_with_phantom": [
+        "ns-music-music-fma-0120"
+      ],
+      "passes": 2,
+      "errors": 0,
+      "decode_failures": 0,
+      "dropped_finals": 0,
+      "undecoded_finals": 0,
+      "no_speech_skips": 0,
+      "hub_dropped": 0,
+      "dropped": {},
+      "send_lag_max_s": 0.0
+    },
+    {
+      "session": "nonspeech_tune-s01",
+      "audio_s": 608.493,
+      "content_s": 588.04,
+      "kinds": [
+        "music",
+        "noise",
+        "roomtone"
+      ],
+      "captions": 8,
+      "committed_words": 27,
+      "on_screen_s": 43.19,
+      "by_kind": {
+        "music": 8
+      },
+      "sources_with_phantom": [
+        "ns-music-music-fma-0002",
+        "ns-music-music-fma-0120"
+      ],
+      "passes": 70,
+      "errors": 0,
+      "decode_failures": 0,
+      "dropped_finals": 0,
+      "undecoded_finals": 0,
+      "no_speech_skips": 0,
+      "hub_dropped": 0,
+      "dropped": {},
+      "send_lag_max_s": 0.0
+    },
+    {
+      "session": "nonspeech_tune-s02",
+      "audio_s": 608.367,
+      "content_s": 584.15,
+      "kinds": [
+        "music",
+        "noise",
+        "roomtone"
+      ],
+      "captions": 0,
+      "committed_words": 0,
+      "on_screen_s": 0.0,
+      "by_kind": {},
+      "sources_with_phantom": [],
+      "passes": 0,
+      "errors": 0,
+      "decode_failures": 0,
+      "dropped_finals": 0,
+      "undecoded_finals": 0,
+      "no_speech_skips": 0,
+      "hub_dropped": 0,
+      "dropped": {},
+      "send_lag_max_s": 0.0
+    },
+    {
+      "session": "nonspeech_tune-s03",
+      "audio_s": 623.765,
+      "content_s": 599.23,
+      "kinds": [
+        "music",
+        "noise",
+        "roomtone"
+      ],
+      "captions": 0,
+      "committed_words": 0,
+      "on_screen_s": 0.0,
+      "by_kind": {},
+      "sources_with_phantom": [],
+      "passes": 0,
+      "errors": 0,
+      "decode_failures": 0,
+      "dropped_finals": 0,
+      "undecoded_finals": 0,
+      "no_speech_skips": 0,
+      "hub_dropped": 0,
+      "dropped": {},
+      "send_lag_max_s": 0.0
+    },
+    {
+      "session": "nonspeech_tune-s04",
+      "audio_s": 629.05,
+      "content_s": 605.97,
+      "kinds": [
+        "music",
+        "noise",
+        "roomtone"
+      ],
+      "captions": 3,
+      "committed_words": 3,
+      "on_screen_s": 5.64,
+      "by_kind": {
+        "music": 3
+      },
+      "sources_with_phantom": [
+        "ns-music-music-fma-0003"
+      ],
+      "passes": 9,
+      "errors": 0,
+      "decode_failures": 0,
+      "dropped_finals": 0,
+      "undecoded_finals": 0,
+      "no_speech_skips": 0,
+      "hub_dropped": 0,
+      "dropped": {},
+      "send_lag_max_s": 0.0
+    },
+    {
+      "session": "nonspeech_tune-s05",
+      "audio_s": 604.233,
+      "content_s": 581.92,
+      "kinds": [
+        "music",
+        "noise",
+        "roomtone"
+      ],
+      "captions": 0,
+      "committed_words": 0,
+      "on_screen_s": 0.0,
+      "by_kind": {},
+      "sources_with_phantom": [],
+      "passes": 0,
+      "errors": 0,
+      "decode_failures": 0,
+      "dropped_finals": 0,
+      "undecoded_finals": 0,
+      "no_speech_skips": 0,
+      "hub_dropped": 0,
+      "dropped": {},
+      "send_lag_max_s": 0.0
+    },
+    {
+      "session": "nonspeech_tune-s06",
+      "audio_s": 63.743,
+      "content_s": 60.0,
+      "kinds": [
+        "music",
+        "roomtone"
+      ],
+      "captions": 0,
+      "committed_words": 0,
+      "on_screen_s": 0.0,
+      "by_kind": {},
+      "sources_with_phantom": [],
+      "passes": 0,
+      "errors": 0,
+      "decode_failures": 0,
+      "dropped_finals": 0,
+      "undecoded_finals": 0,
+      "no_speech_skips": 0,
+      "hub_dropped": 0,
+      "dropped": {},
+      "send_lag_max_s": 0.0
+    }
+  ]
+}

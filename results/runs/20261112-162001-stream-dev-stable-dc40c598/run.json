@@ -1,0 +1,36 @@
+{
+  "run_id": "20261112-162001-stream-dev-stable-dc40c598",
+  "name": "stream-dev-stable",
+  "started": "2026-11-12T16:20:01",
+  "config_sha1": "dc40c598",
+  "git": {
+    "commit": "f235d7bfbb239b9d324df9f8da5680348a3f410e",
+    "dirty": false
+  },
+  "hashes": {
+    "for_scoring": "ee5d6cdef853752e",
+    "metrics": "1802e0d098b0662b",
+    "default_config": "371c649946fb429d",
+    "manifest:gulf_sada22_dev": "d2373e37936976b9",
+    "align:gulf_sada22_dev": "missing",
+    "manifest:egy_casablanca_dev": "4fdf7c0a4f722829",
+    "align:egy_casablanca_dev": "missing"
+  },
+  "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "processor": "arm",
+    "python": "3.13.5"
+  },
+  "system": "lahja-streaming",
+  "sets": [
+    "gulf_sada22_dev",
+    "egy_casablanca_dev"
+  ],
+  "configs": [],
+  "minutes_per_set": 10.0,
+  "session_min": 3.0,
+  "overrides": [
+    "streaming.draft_min_passes=2"
+  ],
+  "finished": "2026-11-12T16:45:29"
+}

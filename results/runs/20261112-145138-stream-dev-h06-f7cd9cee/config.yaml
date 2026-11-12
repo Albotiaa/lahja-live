@@ -1,0 +1,61 @@
+model:
+  backend: mlx
+  checkpoint: oddadmix/whisper-large-v3-turbo-arabic-dialectal-v2
+  mlx_path: models/mlx/turbo-dialectal-v2
+  ct2_path: models/ct2/turbo-dialectal-v2
+  language: ar
+  max_tokens_per_pass: 160
+  no_speech_threshold: 0.6
+  logprob_threshold: -1.0
+  alignment_heads:
+  - - 2
+    - 4
+  - - 2
+    - 11
+  - - 3
+    - 3
+  - - 3
+    - 6
+  - - 3
+    - 11
+  - - 3
+    - 14
+audio:
+  sample_rate: 16000
+  frame_ms: 100
+vad:
+  threshold: 0.5
+  min_silence_ms: 500
+  speech_pad_ms: 200
+streaming:
+  policy: local_agreement
+  agreement_n: 2
+  interval_s: 0.5
+  max_buffer_s: 15.0
+  min_audio_s: 0.3
+  draft_holdback_s: 0.6
+  loop_guard_max_repeats: 3
+  show_drafts: true
+  draft_min_passes: 1
+  prompt: vocabulary
+  prompt_max_tokens: 224
+cleaner:
+  min_word_prob: 0.0
+  blocklist: lahja/delivery/blocklist_ar.txt
+  profanity_mask: false
+  profanity_list: lahja/delivery/profanity_ar.txt
+overlay:
+  max_lines: 2
+  max_chars_per_line: 42
+  clear_after_silence_s: 3.0
+  draft_opacity: 0.6
+server:
+  host: 127.0.0.1
+  port: 8765
+  allowed_hosts:
+  - 127.0.0.1
+  - localhost
+  max_live_streams: 8
+  max_overlays_per_stream: 16
+  pace_slack_s: 2.0
+  allow_eval: false

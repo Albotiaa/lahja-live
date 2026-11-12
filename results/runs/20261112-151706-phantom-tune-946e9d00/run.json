@@ -1,0 +1,30 @@
+{
+  "run_id": "20261112-151706-phantom-tune-946e9d00",
+  "name": "phantom-tune",
+  "started": "2026-11-12T15:17:06",
+  "config_sha1": "946e9d00",
+  "git": {
+    "commit": "f4008c94f8df55203c9121388ad78ba05e1c9fee",
+    "dirty": false
+  },
+  "hashes": {
+    "for_scoring": "ee5d6cdef853752e",
+    "metrics": "1802e0d098b0662b",
+    "default_config": "371c649946fb429d",
+    "manifest:nonspeech_tune": "cc32234b9a5a7bc4",
+    "align:nonspeech_tune": "missing"
+  },
+  "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "processor": "arm",
+    "python": "3.13.5"
+  },
+  "system": "lahja-streaming",
+  "split": "nonspeech_tune",
+  "sets": [
+    "nonspeech_tune"
+  ],
+  "configs": [],
+  "overrides": [],
+  "finished": "2026-11-12T16:19:56"
+}

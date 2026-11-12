@@ -57,7 +57,9 @@ def pick(role: str, prefix: str) -> Path | None:
             if not pinned.get("reason"):
                 raise SystemExit(f"pin for {role} has no reason")
             return RUNS / pinned["run"]
-    cands = [d for d in finished_runs() if d.name.split("-", 2)[2].startswith(prefix)]
+    # exact run name: a prefix match would let "stream-final" also pick up
+    # "stream-final-full" or "offline-dialect" pick up "offline-dialect-dev"
+    cands = [d for d in finished_runs() if d.name.split("-", 2)[2].rsplit("-", 1)[0] == prefix]
     valid = [d for d in cands if is_valid(d)]
     if len(valid) > 1:
         raise SystemExit(f"{role}: {len(valid)} valid runs ({', '.join(d.name for d in valid)}); "
