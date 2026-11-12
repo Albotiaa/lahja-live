@@ -191,7 +191,7 @@ class App:
             }, ensure_ascii=False) + "\n")
         if not live.enabled:
             return
-        c, d = live.cleaner.clean_update(upd.commit, upd.drafts)
+        c, d = live.cleaner.clean_update(upd.commit, upd.drafts, final=upd.kind == "final")
         commit, drafts = [w.to_msg() for w in c], [w.to_msg() for w in d]
         self.hub.publish(info.token, {
             "type": "update", "seq": upd.seq, "kind": upd.kind, "stream_s": round(stream_now, 3),

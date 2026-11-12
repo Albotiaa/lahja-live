@@ -1,0 +1,2 @@
+{"seq": 1, "kind": "partial", "wall": 1794486140.354677, "stream_s": 309.7, "audio_end_s": 309.3, "decode_s": 0.4715, "no_speech_skip": false, "commit": [], "drafts": [{"text": "شنو؟", "start": 308.952, "end": 309.152, "prob": 0.6240234375}]}
+{"seq": 2, "kind": "final", "wall": 1794486140.743444, "stream_s": 310.1, "audio_end_s": 309.384, "decode_s": 0.3884, "no_speech_skip": false, "commit": [{"text": "شنو؟", "start": 308.952, "end": 309.252, "prob": 0.6103515625}], "drafts": []}

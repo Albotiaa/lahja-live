@@ -1,0 +1,371 @@
+{
+  "system": "stream-dev-h06",
+  "overrides": [
+    "streaming.draft_holdback_s=0.6"
+  ],
+  "sets": {
+    "gulf_sada22_dev": {
+      "sessions": 4,
+      "audio_min": 12.4,
+      "cer": 0.2033,
+      "wer": 0.4518,
+      "draft_latency_s": {
+        "median": null,
+        "p95": null,
+        "n": 0
+      },
+      "commit_latency_s": {
+        "median": null,
+        "p95": null,
+        "n": 0
+      },
+      "matched_share": null,
+      "rewrite_share": 0.1279,
+      "passes": 1380,
+      "errors": 0,
+      "decode_failures": 0,
+      "dropped_finals": 0,
+      "undecoded_finals": 0,
+      "no_speech_skips": 0,
+      "hub_dropped": 0,
+      "valid": true,
+      "send_lag_max_s": 0.0,
+      "unaligned_utterances": 121,
+      "per_session": {
+        "gulf_sada22_dev-s00": {
+          "cer": 0.2175,
+          "draft_median": null,
+          "rewrite_share": 0.1227
+        },
+        "gulf_sada22_dev-s01": {
+          "cer": 0.2163,
+          "draft_median": null,
+          "rewrite_share": 0.1883
+        },
+        "gulf_sada22_dev-s02": {
+          "cer": 0.2275,
+          "draft_median": null,
+          "rewrite_share": 0.1383
+        },
+        "gulf_sada22_dev-s03": {
+          "cer": 0.1569,
+          "draft_median": null,
+          "rewrite_share": 0.063
+        }
+      },
+      "block_bootstrap": {
+        "note": "95% CI from resampling ~30 s blocks of utterances within each session (stratified by session); between-run and between-session variance are not included.",
+        "blocks": 20,
+        "cer": {
+          "estimate": 0.2088,
+          "ci95": [
+            0.1777,
+            0.2401
+          ]
+        },
+        "draft_median": {
+          "estimate": NaN,
+          "ci95": [
+            NaN,
+            NaN
+          ]
+        },
+        "draft_p95": {
+          "estimate": NaN,
+          "ci95": [
+            NaN,
+            NaN
+          ]
+        },
+        "commit_median": {
+          "estimate": NaN,
+          "ci95": [
+            NaN,
+            NaN
+          ]
+        },
+        "share_draft_gt_1_5": {
+          "estimate": NaN,
+          "ci95": [
+            NaN,
+            NaN
+          ]
+        },
+        "share_draft_gt_2_5": {
+          "estimate": NaN,
+          "ci95": [
+            NaN,
+            NaN
+          ]
+        },
+        "share_commit_gt_3_0": {
+          "estimate": NaN,
+          "ci95": [
+            NaN,
+            NaN
+          ]
+        },
+        "rewrite_share": {
+          "estimate": 0.1279,
+          "ci95": [
+            0.1002,
+            0.1545
+          ]
+        }
+      },
+      "utterance_cer_gap": 0.0055
+    },
+    "egy_casablanca_dev": {
+      "sessions": 5,
+      "audio_min": 12.8,
+      "cer": 0.2385,
+      "wer": 0.5689,
+      "draft_latency_s": {
+        "median": null,
+        "p95": null,
+        "n": 0
+      },
+      "commit_latency_s": {
+        "median": null,
+        "p95": null,
+        "n": 0
+      },
+      "matched_share": null,
+      "rewrite_share": 0.1539,
+      "passes": 1430,
+      "errors": 0,
+      "decode_failures": 0,
+      "dropped_finals": 0,
+      "undecoded_finals": 0,
+      "no_speech_skips": 0,
+      "hub_dropped": 0,
+      "valid": true,
+      "send_lag_max_s": 0.0,
+      "unaligned_utterances": 158,
+      "per_session": {
+        "egy_casablanca_dev-s00": {
+          "cer": 0.2834,
+          "draft_median": null,
+          "rewrite_share": 0.2113
+        },
+        "egy_casablanca_dev-s01": {
+          "cer": 0.2275,
+          "draft_median": null,
+          "rewrite_share": 0.1462
+        },
+        "egy_casablanca_dev-s02": {
+          "cer": 0.2007,
+          "draft_median": null,
+          "rewrite_share": 0.1132
+        },
+        "egy_casablanca_dev-s03": {
+          "cer": 0.2518,
+          "draft_median": null,
+          "rewrite_share": 0.152
+        },
+        "egy_casablanca_dev-s04": {
+          "cer": 0.1556,
+          "draft_median": null,
+          "rewrite_share": 0.037
+        }
+      },
+      "block_bootstrap": {
+        "note": "95% CI from resampling ~30 s blocks of utterances within each session (stratified by session); between-run and between-session variance are not included.",
+        "blocks": 22,
+        "cer": {
+          "estimate": 0.2452,
+          "ci95": [
+            0.2177,
+            0.27
+          ]
+        },
+        "draft_median": {
+          "estimate": NaN,
+          "ci95": [
+            NaN,
+            NaN
+          ]
+        },
+        "draft_p95": {
+          "estimate": NaN,
+          "ci95": [
+            NaN,
+            NaN
+          ]
+        },
+        "commit_median": {
+          "estimate": NaN,
+          "ci95": [
+            NaN,
+            NaN
+          ]
+        },
+        "share_draft_gt_1_5": {
+          "estimate": NaN,
+          "ci95": [
+            NaN,
+            NaN
+          ]
+        },
+        "share_draft_gt_2_5": {
+          "estimate": NaN,
+          "ci95": [
+            NaN,
+            NaN
+          ]
+        },
+        "share_commit_gt_3_0": {
+          "estimate": NaN,
+          "ci95": [
+            NaN,
+            NaN
+          ]
+        },
+        "rewrite_share": {
+          "estimate": 0.1539,
+          "ci95": [
+            0.1236,
+            0.1843
+          ]
+        }
+      },
+      "utterance_cer_gap": 0.0067
+    }
+  },
+  "all": {
+    "sessions": 9,
+    "audio_min": 25.2,
+    "cer": 0.2225,
+    "wer": 0.5169,
+    "draft_latency_s": {
+      "median": null,
+      "p95": null,
+      "n": 0
+    },
+    "commit_latency_s": {
+      "median": null,
+      "p95": null,
+      "n": 0
+    },
+    "matched_share": null,
+    "rewrite_share": 0.1425,
+    "passes": 2810,
+    "errors": 0,
+    "decode_failures": 0,
+    "dropped_finals": 0,
+    "undecoded_finals": 0,
+    "no_speech_skips": 0,
+    "hub_dropped": 0,
+    "valid": true,
+    "send_lag_max_s": 0.0,
+    "unaligned_utterances": 279,
+    "per_session": {
+      "gulf_sada22_dev-s00": {
+        "cer": 0.2175,
+        "draft_median": null,
+        "rewrite_share": 0.1227
+      },
+      "gulf_sada22_dev-s01": {
+        "cer": 0.2163,
+        "draft_median": null,
+        "rewrite_share": 0.1883
+      },
+      "gulf_sada22_dev-s02": {
+        "cer": 0.2275,
+        "draft_median": null,
+        "rewrite_share": 0.1383
+      },
+      "gulf_sada22_dev-s03": {
+        "cer": 0.1569,
+        "draft_median": null,
+        "rewrite_share": 0.063
+      },
+      "egy_casablanca_dev-s00": {
+        "cer": 0.2834,
+        "draft_median": null,
+        "rewrite_share": 0.2113
+      },
+      "egy_casablanca_dev-s01": {
+        "cer": 0.2275,
+        "draft_median": null,
+        "rewrite_share": 0.1462
+      },
+      "egy_casablanca_dev-s02": {
+        "cer": 0.2007,
+        "draft_median": null,
+        "rewrite_share": 0.1132
+      },
+      "egy_casablanca_dev-s03": {
+        "cer": 0.2518,
+        "draft_median": null,
+        "rewrite_share": 0.152
+      },
+      "egy_casablanca_dev-s04": {
+        "cer": 0.1556,
+        "draft_median": null,
+        "rewrite_share": 0.037
+      }
+    },
+    "block_bootstrap": {
+      "note": "95% CI from resampling ~30 s blocks of utterances within each session (stratified by session); between-run and between-session variance are not included.",
+      "blocks": 42,
+      "cer": {
+        "estimate": 0.2287,
+        "ci95": [
+          0.2092,
+          0.2484
+        ]
+      },
+      "draft_median": {
+        "estimate": NaN,
+        "ci95": [
+          NaN,
+          NaN
+        ]
+      },
+      "draft_p95": {
+        "estimate": NaN,
+        "ci95": [
+          NaN,
+          NaN
+        ]
+      },
+      "commit_median": {
+        "estimate": NaN,
+        "ci95": [
+          NaN,
+          NaN
+        ]
+      },
+      "share_draft_gt_1_5": {
+        "estimate": NaN,
+        "ci95": [
+          NaN,
+          NaN
+        ]
+      },
+      "share_draft_gt_2_5": {
+        "estimate": NaN,
+        "ci95": [
+          NaN,
+          NaN
+        ]
+      },
+      "share_commit_gt_3_0": {
+        "estimate": NaN,
+        "ci95": [
+          NaN,
+          NaN
+        ]
+      },
+      "rewrite_share": {
+        "estimate": 0.1425,
+        "ci95": [
+          0.1226,
+          0.162
+        ]
+      }
+    },
+    "utterance_cer_gap": 0.0061
+  }
+}

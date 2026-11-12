@@ -55,7 +55,7 @@ def phantom_rate(sessions: list[list[dict]], cleaner: Cleaner, hours: float) -> 
     for ups in sessions:
         shown = False
         for u in ups:
-            c, d = cleaner.clean_update(words(u["commit"]), words(u["drafts"]))
+            c, d = cleaner.clean_update(words(u["commit"]), words(u["drafts"]), final=u["kind"] == "final")
             if c or d:
                 shown = True
             if u["kind"] == "final":
@@ -71,7 +71,7 @@ def words_removed(sessions: list[list[dict]], cleaner: Cleaner) -> float:
         for u in ups:
             ws = words(u["commit"])
             total += len(ws)
-            kept += len(cleaner.clean(ws))
+            kept += len(cleaner.clean_update(ws, words(u["drafts"]), final=u["kind"] == "final")[0])
     return 1 - kept / total if total else 0.0
 
 

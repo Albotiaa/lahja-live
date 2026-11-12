@@ -64,6 +64,13 @@ class Cleaner:
         self.dropped: Counter[str] = Counter()
         self._tail: list[str] = []   # normalised keys of recently committed words (for phrase matching only)
         self._longest = max((len(p) for p in self.blocklist), default=0)
+        # "utterance": a block-listed phrase is dropped only when it is the whole
+        # utterance (the phantom captions on music were whole utterances such as
+        # "شنو؟", a word that is real inside a sentence). "phrase": dropped
+        # wherever it appears.
+        self.mode = c.get("blocklist_mode", "utterance")
+        self._utt: list[str] = []          # keys of words committed in the current utterance
+        self._held: list[Word] = []        # committed words held back while the utterance could be a phantom
 
     def _is_profane(self, key: str) -> bool:
         if key in self.profanity:
@@ -108,7 +115,38 @@ class Cleaner:
             out.append(CleanWord(text, is_latin(text), w.start, w.end, w.prob))
         return out
 
-    def clean_update(self, commit: list[Word], drafts: list[Word]) -> tuple[list[CleanWord], list[CleanWord]]:
+    def _could_be_phantom(self, keys: list[str]) -> bool:
+        """True while the utterance so far equals a block-listed phrase or the
+        start of one."""
+        k = tuple(keys)
+        return bool(k) and any(p[:len(k)] == k for p in self.blocklist)
+
+    def clean_update(self, commit: list[Word], drafts: list[Word], final: bool = False
+                     ) -> tuple[list[CleanWord], list[CleanWord]]:
+        if self.mode == "utterance":
+            return self._clean_utterance(commit, drafts, final)
+        return self._clean_phrase(commit, drafts)
+
+    def _clean_utterance(self, commit: list[Word], drafts: list[Word], final: bool
+                         ) -> tuple[list[CleanWord], list[CleanWord]]:
+        c, d = self._filter(commit, True), self._filter(drafts, False)
+        self._utt += [for_scoring(w.text) for w in c]
+        hyp = self._utt + [for_scoring(w.text) for w in d]
+        if self.blocklist and self._could_be_phantom(hyp):
+            self._held += c
+            show_c, show_d = [], []
+            if final:
+                self.dropped["blocklist"] += len(self._held)
+                self._held = []
+        else:
+            show_c, show_d = self._held + c, d
+            self._held = []
+        if final:
+            self._utt, self._held = [], []
+        self._tail = (self._tail + [for_scoring(w.text) for w in commit])[-16:]
+        return self._render(show_c, True), self._render(show_d, False)
+
+    def _clean_phrase(self, commit: list[Word], drafts: list[Word]) -> tuple[list[CleanWord], list[CleanWord]]:
         """Clean one engine update. Block-listed phrases are matched across the
         commit/draft boundary and against the last few committed words, so a
         phrase split over two updates is still caught (the part already on
@@ -128,4 +166,4 @@ class Cleaner:
 
     def clean(self, words: list[Word]) -> list[CleanWord]:
         """Clean a list of committed words on their own (offline use and tests)."""
-        return self.clean_update(words, [])[0]
+        return self.clean_update(words, [], final=True)[0]
