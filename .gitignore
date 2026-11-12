@@ -25,3 +25,6 @@ results/runs/*/audio/
 results/*.log
 results/runs/*/server.log
 results/live_logs/
+PROGRESS.md
+PROGRESS.html
+PROGRESS.tmp
