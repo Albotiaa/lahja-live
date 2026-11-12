@@ -19,7 +19,7 @@ from pathlib import Path
 import yaml
 from rapidfuzz.distance import Levenshtein
 
-from eval.stats import bootstrap_rate, cluster_key, paired_delta, verdict
+from eval.stats import block_bootstrap, bootstrap_rate, cluster_key, make_blocks, paired_delta, verdict
 from lahja.config import ROOT
 from lahja.delivery.normalise import for_scoring
 
@@ -154,27 +154,175 @@ def offline_table() -> None:
     (OUT / "offline_baselines_detail.json").write_text(json.dumps(detail, indent=1, default=float))
 
 
+def _bb(v: dict, name: str):
+    return (v.get("block_bootstrap") or {}).get(name)
+
+
+def _ci_s(x) -> str:
+    return f"{x['estimate']:.2f} [{x['ci95'][0]:.2f}, {x['ci95'][1]:.2f}]" if x else ""
+
+
+def _ci_pc(x) -> str:
+    return f"{100 * x['estimate']:.1f} [{100 * x['ci95'][0]:.1f}, {100 * x['ci95'][1]:.1f}]" if x else ""
+
+
 def stream_table() -> None:
-    run = pick("stream-baseline", "stream-baseline")
+    run = pick("stream-final", "stream-final")
     m = metrics(run).get("sets", {})
-    rows = []
+    rows, acc = [], {}
     for s in SETS:
         v = m.get(s)
         if not v:
             continue
-        rows.append([SET_LABEL[s], v["audio_min"], pc(v["cer"]), v["draft_latency_s"]["median"], v["draft_latency_s"]["p95"],
-                     v["commit_latency_s"]["median"], v["commit_latency_s"]["p95"], pc(v["rewrite_share"]), pc(v["matched_share"])])
-    write("streaming_mac", ["Test set", "Audio (min)", "CER %", "Draft median (s)", "Draft p95 (s)",
-                            "Commit median (s)", "Commit p95 (s)", "Rewritten words %", "Ref words matched %"],
-          rows, {"stream": run},
-          "Streaming pipeline replayed at real time on the MacBook Pro M4 Pro (MLX). Latency is per matched reference "
-          "word, from its forced-aligned end time to its first stable appearance (draft) or commit, on the capture clock.")
+        cer, dmed, dp95, cmed, rw = (_bb(v, k) for k in ("cer", "draft_median", "draft_p95", "commit_median", "rewrite_share"))
+        e15, e25, c30 = (_bb(v, k) for k in ("share_draft_gt_1_5", "share_draft_gt_2_5", "share_commit_gt_3_0"))
+        rows.append([SET_LABEL[s], f"{v['sessions']} / {v['audio_min']}", _ci_pc(cer), _ci_s(dmed), _ci_s(dp95), _ci_s(cmed),
+                     _ci_pc(rw), pc(v["matched_share"]), "yes" if v.get("valid") else "NO"])
+        acc[s] = {
+            "PR-03 CER ≤ 15%": (cer, verdict(cer["estimate"], cer["ci95"], 0.15) if cer else ""),
+            "PR-01 draft median ≤ 1.5 s (Mac)": (e15, verdict(e15["estimate"], e15["ci95"], 0.5) if e15 else ""),
+            "PR-01 draft p95 ≤ 2.5 s (Mac)": (e25, verdict(e25["estimate"], e25["ci95"], 0.05) if e25 else ""),
+            "PR-02 commit median ≤ 3.0 s (Mac)": (c30, verdict(c30["estimate"], c30["ci95"], 0.5) if c30 else ""),
+            "PR-04 rewritten ≤ 5%": (rw, verdict(rw["estimate"], rw["ci95"], 0.05) if rw else ""),
+        }
+    write("streaming_mac", ["Test set", "Sessions / min", "CER % [95% CI]", "Draft median s [CI]", "Draft p95 s [CI]",
+                            "Commit median s [CI]", "Rewritten % [CI]", "Ref words matched %", "Valid run"],
+          rows, {"final": run},
+          "System 3, streaming pipeline replayed at real time on the MacBook Pro M4 Pro (MLX), configs/final.yaml. "
+          "Proxy (public data). CER: committed words attributed to utterances by audio time. Latency per matched trusted "
+          "reference word (forced-aligned end time to first stable appearance or commit, capture clock). Intervals: block "
+          "bootstrap of ~30 s utterance blocks within sessions; run-to-run variation not included (see replays).")
+    rows2 = []
+    for s, items in acc.items():
+        for req, (x, vd) in items.items():
+            rows2.append([SET_LABEL[s], req, _ci_pc(x) if x else "", vd])
+    write("acceptance_streaming", ["Test set", "Requirement (decision quantity)", "Estimate % [95% CI]", "Verdict"], rows2,
+          {"final": run},
+          "Verdicts by the pre-registered rule (docs/EVAL_PROTOCOL.md). Latency requirements are judged through exceedance "
+          "shares: draft median ≤ 1.5 s ⇔ P(draft > 1.5 s) ≤ 50%; draft p95 ≤ 2.5 s ⇔ P(draft > 2.5 s) ≤ 5%; commit "
+          "median ≤ 3 s ⇔ P(commit > 3 s) ≤ 50%. Mac verdicts are not verdicts on the NVIDIA L4 named in the report.")
+
+
+def offline_on_sessions(run: Path | None, sets: list[str]) -> dict:
+    """System 2 offline, scored on exactly the utterances of the streaming
+    sessions (protocol Q2), for a paired comparison."""
+    hd = {r["id"]: r for r in hyps(pick("offline-dialect", "offline-dialect"))}
+    out = {}
+    for s in sets:
+        ids = []
+        for sp in sorted((ROOT / "data" / "sessions" / s).glob(f"{s}-s*.json")):
+            ids += [u["id"] for u in json.loads(sp.read_text())["utterances"]]
+        rows = [hd[i] for i in ids if i in hd]
+        out[s] = {"ids": ids, "rows": rows}
+    return out
+
+
+def q2_table() -> None:
+    run = pick("stream-final", "stream-final")
+    if run is None:
+        return
+    sess_rows = [json.loads(l) for l in (run / "sessions.jsonl").read_text(encoding="utf-8").splitlines()]
+    hd = {r["id"]: r for r in hyps(pick("offline-dialect", "offline-dialect"))}
+    rows = []
+    for s in SETS:
+        srows = [r for r in sess_rows if r["set"] == s]
+        if not srows:
+            continue
+        sess_defs = {json.loads(p.read_text())["session"]: json.loads(p.read_text())
+                     for p in (ROOT / "data" / "sessions" / s).glob(f"{s}-s*.json")}
+        units = []   # one unit per utterance: streaming and offline edits on the same reference
+        blocks = []
+        for r in srows:
+            sd = sess_defs[r["session"]]
+            utts = []
+            for u_def, u in zip(sd["utterances"], r["utts"]):
+                off = hd.get(u_def["id"])
+                if off is None or off["char_ref"] != u["cr"]:
+                    continue
+                utts.append({**u, "off_ce": off["char_edits"]})
+            units += utts
+            blocks.append(make_blocks(utts))
+        stream = lambda us: sum(u["ce"] for u in us) / max(1, sum(u["cr"] for u in us))
+        offl = lambda us: sum(u["off_ce"] for u in us) / max(1, sum(u["cr"] for u in us))
+        delta = lambda us: stream(us) - offl(us)
+        ci = block_bootstrap(blocks, delta)
+        rows.append([SET_LABEL[s], len(units), pc(offl(units)), pc(stream(units)),
+                     f"{100 * delta(units):+.1f} [{100 * ci[0]:+.1f}, {100 * ci[1]:+.1f}]"])
+    write("q2_streaming_cost", ["Test set", "Utterances", "Offline CER % (system 2)", "Streaming CER % (system 3)",
+                                "Cost of streaming, pts [95% CI]"], rows,
+          {"final": run, "offline": pick("offline-dialect", "offline-dialect")},
+          "Same utterances, same reference, same normalisation: system 2 scored per utterance offline; system 3's committed "
+          "words attributed to utterances by audio time. CI: paired block bootstrap within sessions.")
+
+
+def phantom_table() -> None:
+    run = pick("phantom-test", "phantom-test")
+    m = metrics(run)
+    if not m:
+        return
+    p = m["poisson"]
+    rows = [["All (test half)", f"{m['hours']:.2f}", p["events"], f"{p['rate']:.2f}",
+             f"{p['ci95'][0]:.2f}–{p['ci95'][1]:.2f}", f"{p['upper95_one_sided']:.2f}", m["phantom_words_per_hour"],
+             f"{100 * m['on_screen_share']:.2f}", m["pr05_verdict"]]]
+    for kind, n in sorted(m.get("by_kind", {}).items()):
+        rows.append([kind, "", n, "", "", "", "", "", ""])
+    write("phantom_pr05", ["Audio", "Hours", "Phantom captions", "Per hour", "95% CI", "One-sided 95% upper",
+                           "Phantom words / h", "On-screen %", "PR-05 verdict"], rows, {"phantom": run},
+          "Non-speech test half (noise, instrumental music, room tone; sources disjoint from tuning). Exact Poisson "
+          "intervals; hours count non-speech content only. Verdict: met if the one-sided 95% upper bound ≤ 1 per hour.")
+
+
+def deepgram_table() -> None:
+    final = pick("stream-final", "stream-final")
+    for mode in ("ar", "dialect"):
+        dg = pick(f"deepgram-{mode}", f"deepgram-{mode}")
+        if dg is None or final is None:
+            continue
+        mf, md = metrics(final)["sets"], metrics(dg)["sets"]
+        rows = []
+        for s in SETS:
+            if s not in mf or s not in md:
+                continue
+            a, b = mf[s], md[s]
+            rows.append([SET_LABEL[s], _ci_pc(_bb(a, "cer")), _ci_pc(_bb(b, "cer")),
+                         _ci_s(_bb(a, "draft_median")), _ci_s(_bb(b, "draft_median")),
+                         _ci_pc(_bb(a, "rewrite_share")), _ci_pc(_bb(b, "rewrite_share"))])
+        write(f"q3_deepgram_{mode}", ["Test set", "Lahja CER %", "Deepgram CER %", "Lahja draft median s",
+                                      "Deepgram draft median s", "Lahja rewritten %", "Deepgram rewritten %"], rows,
+              {"lahja": final, "deepgram": dg},
+              f"Same sessions and scoring. Deepgram Nova-3, language mode '{mode}'. Deepgram latency includes the network "
+              "round trip from the test machine (reported in its run). Intervals: block bootstrap within sessions.")
+
+
+def ablation_table() -> None:
+    final = pick("stream-final", "stream-final")
+    if final is None:
+        return
+    rows = []
+    for name, label in [("abl-interval1", "Interval 1.0 s"), ("abl-backtoback", "Back-to-back passes"),
+                        ("abl-noloopguard", "Loop guard off"), ("abl-noholdback", "Draft hold-back off")]:
+        r = pick(f"stream-{name}", f"stream-{name}")
+        if r is None:
+            continue
+        m = metrics(r)["sets"]
+        for s in SETS:
+            if s in m:
+                v = m[s]
+                rows.append([label, SET_LABEL[s], _ci_pc(_bb(v, "cer")), _ci_s(_bb(v, "draft_median")),
+                             _ci_pc(_bb(v, "rewrite_share")), v["passes"]])
+    write("ablations", ["Variant", "Test set", "CER %", "Draft median s", "Rewritten %", "Passes"], rows, {"final": final},
+          "Descriptive (protocol R2): 10 minutes per set, one setting changed from configs/final.yaml. Compare with the "
+          "final run and with the replay spread before reading a difference as an effect.")
 
 
 def main() -> None:
     run_inventory()
     offline_table()
     stream_table()
+    q2_table()
+    phantom_table()
+    deepgram_table()
+    ablation_table()
 
 
 if __name__ == "__main__":
