@@ -13,6 +13,7 @@ fixed are logged in `docs/ISSUES.md`; changes to the evaluation design in
 - [#17](https://github.com/Albotiaa/lahja-live/pull/17) Stable-draft and drafts-off display options; dev candidate queue (protocol C15).
 - [#18](https://github.com/Albotiaa/lahja-live/pull/18) MANUAL.md (what the student does, step by step), progress page, recorder install from pyproject.
 - [#19](https://github.com/Albotiaa/lahja-live/pull/19) Recording starts: 20 consulted creators; streamlink watcher (I-18); recordings on the progress page.
+- [#20](https://github.com/Albotiaa/lahja-live/pull/20) Progress data as JSON for a live panel beside the chat (Claude Code mod `lahja-progress`, kept outside the repo).
 
 ## Phase 6: run queues and results tables ([#6](https://github.com/Albotiaa/lahja-live/pull/6))
 
