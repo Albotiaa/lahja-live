@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import csv
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -118,12 +119,31 @@ def recordings() -> tuple[int, float]:
     minutes = 0.0
     for f in files:
         try:
-            r = subprocess.run(["ffprobe", "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", str(f)],
-                               capture_output=True, text=True, timeout=30)
-            minutes += float(r.stdout.strip() or 0) / 60
+            # decode the audio track: the container's duration field over-reports on cut TS files
+            r = subprocess.run(["ffmpeg", "-nostats", "-i", str(f), "-vn", "-f", "null", "-"],
+                               capture_output=True, text=True, timeout=120)
+            t = re.findall(r"time=(\d+):(\d+):([\d.]+)", r.stderr)
+            if t:
+                h, m_, sec = t[-1]
+                minutes += int(h) * 60 + int(m_) + float(sec) / 60
         except (OSError, ValueError, subprocess.TimeoutExpired):
             pass
     return len(files), minutes
+
+
+def loop_stats(run_name: str, set_id: str) -> tuple[int, float] | None:
+    """Utterances whose output the loop guard would shorten, and their share of character errors."""
+    from types import SimpleNamespace
+    from lahja.engine.loopguard import collapse_loops
+    d = run(run_name)
+    if d is None:
+        return None
+    rows = [json.loads(l) for l in (d / "hyps.jsonl").read_text(encoding="utf-8").splitlines()]
+    rows = [r for r in rows if r["set"] == set_id]
+    loop = [r for r in rows if len(collapse_loops([SimpleNamespace(text=t) for t in r["hyp"].split()]))
+            != len(r["hyp"].split())]
+    tot = sum(r["char_edits"] for r in rows)
+    return len(loop), (sum(r["char_edits"] for r in loop) / tot if tot else 0.0)
 
 
 def n_tests() -> int:
@@ -249,8 +269,9 @@ def section4(doc):
     para(doc, "The public sources differ from the plan. Common Voice 27.0 is now distributed only through a "
               "personal Mozilla Data Collective account, so FLEURS took its place for MSA. MGB-3 requires a "
               "research licence that the project does not hold, so Casablanca's Egypt subset became the Egyptian "
-              "test set. MasriSpeech was planned only for the fine-tune, which did not happen, and the copies of "
-              "MasriSpeech-Test and MIXAT found on Hugging Face give no usable licence. Casablanca's UAE subset and "
+              "test set. MasriSpeech was planned only for the fine-tune, which did not happen, and the Hugging Face copy "
+              "of MasriSpeech-Test gives no usable licence. Mixat is used through the sqrk/mixat-tri copy, which "
+              "states CC BY-NC-SA 4.0; another copy without a licence was not used. Casablanca's UAE subset and "
               "Mixat were added as secondary test sets for Gulf and code-switched speech.")
     para(doc, "The non-speech set contains the sounds a stream makes when nobody talks. The plan was to record it "
               "from streams; with no recordings yet, it comes from public audio instead. Noise comes from MUSAN's "
@@ -319,10 +340,9 @@ def section4(doc):
         if (ROOT / "data" / "manifests" / "leakage.json").exists() else None
     if lk:
         para(doc, "The dialect checkpoint's training set (oddadmix/lahgtna-v3-small) names no sources, so test "
-                  f"utterances could have leaked into it. A text comparison checked every test reference against its "
-                  f"{lk['training_rows']:,} training transcripts. No set had an exact or near match (character "
-                  "error below 0.1 after normalisation), and the closest transcripts sat at a normalised distance of "
-                  "0.55 to 0.63. The check sees only text: the same audio with a different transcript would pass "
+                  f"utterances could have leaked into it. A text comparison checked every test reference against "
+                  f"all {lk['training_rows']:,} transcripts of its train and test splits. No set had an exact or near match (character "
+                  "error below 0.1 after normalisation; transcripts under 8 characters skipped). The check sees only text: the same audio with a different transcript would pass "
                   "unnoticed, so a clean result does not rule overlap out.")
     para(doc, "None of the public sets sounds like a TikTok LIVE stream. They hold TV speech, recorded "
               "conversation, read sentences and podcasts, with no streamer slang and no game audio underneath. That "
@@ -331,25 +351,30 @@ def section4(doc):
 
     h2(doc, "4.5. Data preprocessing")
     para(doc, "Preprocessing resamples every clip to 16 kHz mono and drops utterances longer than 30 s or "
-              "shorter than 0.3 s, counting them in the manifests. For the streaming tests, a script joins the "
+              "shorter than 0.3 s; the preparation script reports how many it skipped. For the streaming tests, a script joins the "
               "utterances of one set in a seeded order into 3-minute sessions. The gaps between utterances last "
               "0.4 to 1.6 s and carry room tone at about -55 dBFS; digital silence would make end-of-speech detection "
               "unrealistically easy.")
     para(doc, "Scoring applies one normalisation to every system. It strips diacritics, tatweel, punctuation and "
               "bidi control characters, unifies the alef forms, alef maqsura and ta marbuta, maps Eastern Arabic "
               "digits to Western ones, and lower-cases Latin words while keeping them. Non-speech clips last "
-              "30 s at varied loudness, and the split into tuning and test halves follows source files.")
+              "15 to 30 s at varied loudness, and the split into tuning and test halves follows source files.")
 
     h2(doc, "4.6. Data leakage prevention")
-    para(doc, "Each test set was used once. Every setting (cleaner threshold, block-list, draft display, "
-              "hold-back) came from the development sets and the non-speech tuning half, and the configuration "
-              "was frozen and committed before any streaming test run. Inside the tuning half, one part supplied "
+    para(doc, "Every setting (cleaner threshold, block-list, draft display, hold-back) came from the "
+              "development sets and the non-speech tuning half, and the configuration was frozen and committed "
+              "before the streaming test runs. Inside the tuning half, one part supplied "
               "the block-list and the other chose the threshold, and no source file of the non-speech set "
-              "appears in both halves. Each run records hashes of the scoring code, configuration and manifests, "
-              "and the evaluation scripts refuse to run from uncommitted code.")
-    para(doc, "One exposure happened before the protocol freeze. The offline baselines ran on the test sets "
-              "first, and their output showed repetition loops, which led to the loop guard (Section 5.5). The "
-              "protocol declares this as pre-freeze exposure, and Section 9.4 measures the loop guard by ablation.")
+              "appears in both halves. The streaming runs record hashes of the scoring code, configuration and "
+              "manifests, and the evaluation scripts refuse to run from uncommitted code.")
+    para(doc, "The test sets were not untouched before the freeze. Egyptian test clips served for speed "
+              "profiling of the decoder, and both offline baselines decoded all five test sets. Their output "
+              "showed repetition loops, which led to the loop guard (Section 5.5). The protocol declares this as "
+              "pre-freeze exposure, and Section 9.4 measures the loop guard by ablation. The offline baselines "
+              "also predate the clean-tree and hash rules: they record their git commit but no hashes, and the "
+              "stock baseline ran from a working tree with uncommitted changes. Its numbers are reported, with "
+              "that caveat, because rerunning it would take the machine away from the streaming tests before the "
+              "deadline.")
 
 
 # ------------------------------------------------------------------ section 5
@@ -386,9 +411,11 @@ def section5(doc):
     para(doc, "On Apple Silicon the model runs in MLX [76]. The stock mlx-whisper transcribe() decoded each buffer "
               "more than once, so Lahja Live replaces it with a single-pass decoder: one encoder run, greedy "
               "decoding, and an alignment step that reuses the encoder output (Section 7). A CTranslate2 backend "
-              "for the NVIDIA L4 exists in the code but remains untested. Silero VAD v5 [55] runs on 32 ms windows "
+              "for the NVIDIA L4 exists in the code but remains untested. Silero VAD [55] (silero-vad 6.2.3) runs on 32 ms windows "
               "with hysteresis, and a 500 ms pause closes an utterance. LocalAgreement-2 remains the commit "
-              "policy; the attention-guided policy named in Section 3 did not fit into the time available.")
+              "policy. The attention-guided policy named in Section 3 was descoped on the Mac: its reference "
+              "implementation runs only on CUDA or CPU and loads only OpenAI checkpoints, and the one Apple Silicon "
+              "route has its MLX path disabled by default.")
 
     h2(doc, "5.4. Baseline models")
     t = table(doc, "Systems compared.", ["System", "Description", "What the comparison isolates"], [
@@ -427,8 +454,8 @@ def section5(doc):
               "listed phrase until the next word arrives. A word-confidence gate exists, but the final "
               "configuration sets it to 0, for reasons given in Section 9.2.1.")
     para(doc, "Display normalisation removes diacritics and tatweel and unifies alef forms, and an optional mask "
-              "hides profanity. The cleaner wraps each run of Latin words in a bidi isolate so that a name such as \"Call "
-              "of Duty\" keeps its word order inside a right-to-left line. The overlay shows at most two lines of "
+              "hides profanity. The cleaner marks each run of Latin words, and the overlay renders it as a bidi isolate so that a "
+              "name such as \"Call of Duty\" keeps its word order inside a right-to-left line. The overlay shows at most two lines of "
               "about 42 characters, draws drafts at 60% opacity and clears after 3 s without speech.")
 
     h2(doc, "5.6. Mathematical formulation")
@@ -443,8 +470,8 @@ def section5(doc):
     h3(doc, "5.6.2. Commit rule")
     para(doc, "Let H_t be the words of pass t and C the committed words. The words committed after pass t are "
               "LCP(H_(t-1) \\ C, H_t \\ C), the longest common prefix of the two passes after removing committed "
-              "words; the rest of H_t \\ C are drafts. The overlay shows a draft once it has appeared at the same "
-              "position in two consecutive passes.")
+              "words; the rest of H_t \\ C are drafts. The overlay shows a draft once it has appeared in two consecutive "
+              "passes at the same place, found by aligning the two passes with sequence matching.")
     h3(doc, "5.6.3. Evaluation quantities")
     para(doc, "Character error rate is CER = (S + D + I) / N, the substitutions, deletions and insertions needed to "
               "turn the output into the reference, over N reference characters after normalisation, pooled over a "
@@ -459,7 +486,8 @@ def section5(doc):
     items(doc, [
         "H1. The dialect checkpoint has a lower CER than stock large-v3-turbo on Gulf and Egyptian speech.",
         "H2. Streaming costs little accuracy against the same model run offline on the same utterances.",
-        "H3. Stable drafts bring rewritten words under the 5% target of PR-04 at a small latency cost.",
+        "H3. Stable drafts bring rewritten words under the 5% target of PR-04 while draft latency stays within "
+        "PR-01.",
         "H4. The cleaner keeps phantom captions at or below one per hour of non-speech audio (PR-05).",
     ])
 
@@ -478,7 +506,7 @@ def section6(doc):
         ["Recogniser runtime", "MLX 0.32.4, mlx-whisper 0.4.3"],
         ["Voice activity detection", "silero-vad 6.2.3 on PyTorch 2.15"],
         ["Server", "FastAPI 0.162.5, uvicorn 0.54, websockets 17.4"],
-        ["Scoring", "rapidfuzz 3.14 (edit distance), jiwer 4.0"],
+        ["Scoring", "rapidfuzz 3.14 (edit distance)"],
         ["Forced alignment", "ctc-forced-aligner 0.3.0 (MMS-300m)"],
         ["Statistics", "NumPy, SciPy (exact Poisson intervals)"],
         ["Data", "pyarrow, soundfile, huggingface_hub"],
@@ -520,11 +548,12 @@ def section6(doc):
     table(doc, "Final streaming configuration (configs/final.yaml).", ["Setting", "Value", "Chosen on"], [
         ["Decoding interval", "0.5 s", "Report design"],
         ["Commit policy", "LocalAgreement-2", "Report design"],
-        ["Draft display", "Stable drafts (2 passes)", "Development streaming runs"],
+        ["Draft display", "Stable drafts (2 passes)", "Development runs (rewrites only; dev latency not measured)"],
         ["Draft hold-back", "0 s", "Development streaming runs"],
         ["Loop guard", "More than 3 repeats cut to 3", "Fixed in advance"],
-        ["VAD threshold and pause", "0.5 and 500 ms", "Development VAD sweep"],
-        ["Word-confidence threshold", "0", "Tuning half and development speech"],
+        ["VAD threshold", "0.5", "Kept after the development VAD sweep"],
+        ["VAD end-of-utterance pause", "500 ms", "Report design"],
+        ["Word-confidence threshold", "0", "Tuning half; 2% loss cap added after the sweep (C16)"],
         ["Block-list", "\"شنو\", whole-utterance match", "Mined on the tuning half"],
         ["Maximum buffer", "15 s, trimmed with a 0.5 s margin", "Report design"],
     ])
@@ -544,7 +573,7 @@ def section6(doc):
               f"third-party notices), results/ (runs and tables) and tests/ ({n_tests()} unit and end-to-end tests).")
     h2(doc, "6.9. Reproducibility controls")
     para(doc, "Sampling, session construction and the non-speech split all use seed 4312, and decoding is greedy. "
-              "Each run directory holds the resolved configuration, the git commit and a dirty flag, hashes of the "
+              "Each streaming run directory holds the resolved configuration, the git commit and a dirty flag, hashes of the "
               "scoring code, configuration and manifests, the raw caption events and the metrics, and every table "
               "names the run it came from. The evaluation scripts refuse uncommitted code, and the protocol reports "
               "the first valid run of each configuration, so nobody can rerun a configuration until its numbers look better.")
@@ -567,7 +596,7 @@ def section7(doc):
          "Converter set no alignment heads and loaded with strict=False", "Strict tensor check; heads written",
          "586/586 tensors; heads verified at load"],
         ["I-06", "Repetition loops (\"ال ال ال…\")", "Model behaviour on dialect speech",
-         "Loop guard (more than 3 repeats cut to 3)", "Loops caused 17% of SADA and 12% of Egyptian errors offline"],
+         "Loop guard (more than 3 repeats cut to 3)", "Unit tests; ablation in Section 9.4"],
         ["I-10", "Commit policy deleted words the speaker really repeated", "Duplicate check by text only",
          "Midpoint overlap rule; time-bounded duplicate check", "Reviewer's cases reproduced as tests"],
         ["I-11/12", "Stream key in URLs and logs; no input limits", "Security review",
@@ -597,8 +626,8 @@ def section7(doc):
     para(doc, "The statistics review showed that two streaming sessions per set cannot support a session bootstrap, "
               "and that one hour of non-speech audio cannot show a rate of at most one phantom caption per "
               "hour. The protocol changed before any streaming test run: block bootstrap within sessions, "
-              "cluster bootstraps where groupings exist, exact Poisson intervals and verdict rules registered in "
-              "advance (Section 8.6). Extending the non-speech test half to 3 hours still leaves PR-05 hard to "
+              "cluster bootstraps where groupings exist, exact Poisson intervals and verdict rules registered before the "
+              "test runs (Section 8.6). Extending the non-speech test half to 3 hours still leaves PR-05 hard to "
               "confirm: even zero events in 3 hours give an upper bound of 1.0 per hour.")
     h2(doc, "7.5. Resolution and verification procedure")
     para(doc, "Each confirmed finding got a fix, a regression test where possible and a log entry with cause "
@@ -657,8 +686,11 @@ def section8(doc):
               "bootstrap interval and a percentile of correlated words does not.")
     h2(doc, "8.6. Statistical analysis and decision rules")
     para(doc, "Offline CER intervals come from a percentile bootstrap [78] with 10,000 resamples, over utterances and "
-              "over clusters where a grouping exists (FLEURS by sentence, Casablanca by source video). A "
-              "paired bootstrap and a sign-flip randomisation test compare systems 1 and 2. Streaming intervals come from a block bootstrap [77] of about 30 s blocks of utterances within each "
+              "over clusters where a grouping exists (FLEURS by sentence, Casablanca by the prefix of its segment id, read as the source recording; in these "
+              "samples most Casablanca clusters hold a single utterance, so cluster and utterance intervals nearly "
+              "coincide). A "
+              "paired bootstrap and a sign-flip randomisation test compare systems 1 and 2, with Holm's correction across "
+              "the five test sets. Streaming intervals come from a block bootstrap [77] of about 30 s blocks of utterances within each "
               "session, with committed words attributed to utterances by audio time. Phantom captions get exact "
               "Garwood [75] Poisson intervals per hour of non-speech content.")
     para(doc, "Each test set gets a verdict per requirement. The verdict is met when the whole 95% interval lies "
@@ -715,20 +747,26 @@ def section9(doc):
     t = table(doc, "Offline CER (%) of stock Whisper large-v3-turbo (system 1) and the dialect checkpoint (system 2).",
               ["Test set", "Utt.", "Stock CER (95% CI)", "Dialect CER (95% CI)", "Δ pts [95% CI]", "p", "PR-03"], rows,
               "Pooled CER after normalisation. CIs: utterance bootstrap; PR-03 verdicts use cluster intervals where "
-              "available (FLEURS, Casablanca). Δ: paired cluster bootstrap; p: sign-flip test.")
+              "available (FLEURS, Casablanca). Δ: paired bootstrap (by cluster for FLEURS and Casablanca, by utterance otherwise); p: sign-flip "
+              "test, unadjusted (Holm-adjusted values in Section 9.5).")
     REF["offline"] = t
     f_off = figure(doc, "offline_cer", "Offline CER by test set with 95% confidence intervals; the dashed line is the "
                                      "15% target of PR-03.")
     if det:
         g, e, m = det["gulf_sada22"], det["egy_casablanca"], det["msa_fleurs"]
+        ls, ld = loop_stats("offline-stock", "gulf_sada22"), loop_stats("offline-dialect", "gulf_sada22")
+        loop_text = (f" Part of the gain on SADA is loop frequency: by the loop guard's own definition, stock "
+                     f"Whisper loops on {ls[0]} SADA utterances ({100 * ls[1]:.0f}% of its character errors) and the "
+                     f"dialect checkpoint on {ld[0]} ({100 * ld[1]:.0f}%). The offline baselines run without the loop "
+                     "guard.") if ls and ld else ""
         para(doc, f"Table {t}" + (f" and Figure {f_off}" if f_off else "") + " support H1. On Saudi TV speech the dialect checkpoint cuts CER from "
                   f"{pc(g['stock']['estimate'])}% to {pc(g['dialect']['estimate'])}%, close to half. The gain on "
                   f"Egyptian speech is much smaller ({pc(e['stock']['estimate'])}% to {pc(e['dialect']['estimate'])}"
                   "%), though its interval still excludes zero. Adaptation has a price on MSA, where the checkpoint "
                   f"is {100 * m['delta_cer']['delta']:.1f} points worse than stock Whisper: a small difference, but "
-                  "a consistent one. Only MSA meets the 15% target of PR-03 offline. Repetition loops caused 17% of "
-                  "the dialect model's character errors on SADA and 12% on Egyptian, which is where the loop guard "
-                  "comes in.")
+                  "a consistent one. MSA and the code-switched Mixat set meet the 15% target of PR-03 offline; "
+                  "PR-03 as defined in October covers the Gulf, Egyptian and MSA sets, so the Mixat verdict is "
+                  "informative only." + loop_text)
 
     h2(doc, "9.2. Proposed method results")
     h3(doc, "9.2.1. Development tuning")
@@ -773,7 +811,9 @@ def section9(doc):
                   f"sets, {span(raw, 0)} of displayed words were later rewritten when drafts were shown as decoded, far above the 5% of PR-04." +
              (f" Holding drafts back by 0.6 s only brought this to {span(h06, 0)}." if h06 else "") +
              f" Stable drafts brought it to {span(stable)} on both sets with no change in CER, so they went into "
-             "the final configuration. MSA was left out of the later variants to save time, since its rewrite share "
+             "the final configuration. The development sessions have no forced alignment, so draft latency could "
+             "not be measured there; the choice rested on rewrites alone, and Section 9.2.2 reports the latency "
+             "cost on the test sets. MSA was left out of the later variants to save time, since its rewrite share "
              "behaved like the other two.")
     if tun:
         base = next((r for r in tun["sweep"] if not r["blocklist"] and r["tau"] == 0), None)
@@ -785,7 +825,13 @@ def section9(doc):
                   " per hour. Pushing the confidence threshold to "
                   f"{rec['tau']:.1f} lowered it to {rec['phantom_per_hour']:.1f} per hour but deleted "
                   f"{pc(rec['speech_words_removed'])}% of real words, which is worse for a viewer than an occasional "
-                  "phantom word. The threshold stayed at 0, and PR-05 looked likely to fail before the test run.")
+                  "phantom word. These rates rest on few events: "
+                  f"{round(base['phantom_per_hour'] * tun['hours'])}, {round(bl0['phantom_per_hour'] * tun['hours'])} "
+                  f"and {round(rec['phantom_per_hour'] * tun['hours'])} captions in {tun['hours']:.2f} h, mostly from "
+                  "one session and two music files. The registered tuning rule, the smallest threshold meeting "
+                  "PR-05, had no answer because no threshold met it. After seeing the sweep, and before any test "
+                  "run, a cap of 2% real-word loss was added as a fallback (protocol C16); within it every threshold "
+                  "gives the same phantom rate, so the threshold stayed at 0, and PR-05 looked likely to fail.")
     if vad:
         mus = [r["triggers_per_hour"]["music"] for r in vad["rows"]]
         kept = [r["speech_kept"] for r in vad["rows"]]
@@ -859,12 +905,19 @@ def section9(doc):
 
     h2(doc, "9.5. Statistical analysis")
     if det:
+        ps = sorted(det[s]["delta_cer"]["p_signflip"] for s in SETS if s in det)
+        adj, run_max = [], 0.0
+        for i, pv in enumerate(ps):
+            run_max = max(run_max, min(1.0, (len(ps) - i) * pv))
+            adj.append(run_max)
+        holm_max = max(adj) if adj else float("nan")
         sig = [LABEL[s] for s in SETS if s in det and det[s]["delta_cer"]["ci95"][1] < 0]
         worse = [LABEL[s] for s in SETS if s in det and det[s]["delta_cer"]["ci95"][0] > 0]
-        para(doc, "For the offline comparison, the paired cluster-bootstrap interval of the CER difference excludes "
+        para(doc, "For the offline comparison, the paired bootstrap interval of the CER difference excludes "
                   f"zero in favour of the dialect checkpoint on {join(sig)}" +
              (f", and in favour of stock Whisper on {join(worse)}" if worse else "") +
-             ". The sign-flip tests agree in every case. Cluster intervals are wider than utterance intervals on "
+             f". The sign-flip tests agree in every case, and all five differences stay significant after Holm's "
+             f"correction (largest adjusted p = {holm_max:.3f}). Cluster intervals are wider than utterance intervals on "
              "Casablanca, where utterances from the same video are correlated, and the verdicts use the wider ones.")
     if fm:
         para(doc, "Streaming intervals come from the block bootstrap within sessions (Section 8.6) and feed the "
