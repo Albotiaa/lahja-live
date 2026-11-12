@@ -29,6 +29,7 @@ streaming:
   interval_s: 0.5                  # re-decode interval; measured on each backend
   max_buffer_s: 15.0               # trim to the last committed word beyond this
   min_audio_s: 0.3                 # no decoding pass on less speech than this
+  draft_holdback_s: 0.0            # hide drafts ending this close to the buffer end (0 = report baseline)
   prompt: vocabulary               # none | vocabulary  (FR-05)
   prompt_max_tokens: 224
 

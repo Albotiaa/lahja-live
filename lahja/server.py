@@ -27,6 +27,7 @@ import secrets
 import statistics
 import time
 from collections import deque
+from pathlib import Path
 from contextlib import asynccontextmanager
 from dataclasses import asdict, dataclass, field
 
@@ -76,31 +77,35 @@ class Live:
 
 
 class App:
-    def __init__(self, cfg: dict, backend: Backend | None = None):
+    def __init__(self, cfg: dict, backend: Backend | None = None, vad_factory=None,
+                 streams_file: Path | None = None):
         self.cfg = cfg
         self.backend = backend
+        v = cfg["vad"]
+        self.vad_factory = vad_factory or (lambda: SileroVAD(v["threshold"], v["min_silence_ms"], v["speech_pad_ms"]))
         self.hub = Hub()
         self.streams: dict[str, StreamInfo] = {}
         self.by_token: dict[str, str] = {}
         self.live: dict[str, Live] = {}
         self.engine: Engine | None = None
+        self.streams_file = streams_file or STREAMS_FILE
         self._ephemeral: set[str] = set()
         self._load_streams()
 
     # -------------------------------------------------------- persistence
     def _load_streams(self) -> None:
-        if STREAMS_FILE.exists():
-            for d in json.loads(STREAMS_FILE.read_text(encoding="utf-8")):
+        if self.streams_file.exists():
+            for d in json.loads(self.streams_file.read_text(encoding="utf-8")):
                 info = StreamInfo(**d)
                 self.streams[info.stream_id] = info
                 self.by_token[info.token] = info.stream_id
 
     def _save_streams(self) -> None:
-        STREAMS_FILE.parent.mkdir(parents=True, exist_ok=True)
-        tmp = STREAMS_FILE.with_suffix(".tmp")
+        self.streams_file.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.streams_file.with_suffix(".tmp")
         keep = [asdict(s) for s in self.streams.values() if s.stream_id not in self._ephemeral]
         tmp.write_text(json.dumps(keep, ensure_ascii=False, indent=1))
-        tmp.replace(STREAMS_FILE)
+        tmp.replace(self.streams_file)
 
     def create_stream(self, ephemeral: bool = False) -> StreamInfo:
         """`ephemeral` streams (evaluation runs) are not written to disk."""
@@ -158,9 +163,7 @@ class App:
 
     # -------------------------------------------------------- stream lifecycle
     def start_stream(self, info: StreamInfo, log_name: str | None) -> Live:
-        v = self.cfg["vad"]
-        vad = SileroVAD(v["threshold"], v["min_silence_ms"], v["speech_pad_ms"])
-        session = StreamSession(info.stream_id, self.cfg, vad)
+        session = StreamSession(info.stream_id, self.cfg, self.vad_factory())
         session.set_vocabulary(info.vocabulary)
         cleaner = Cleaner(self.cfg)
         cleaner.mask = info.mask
@@ -214,8 +217,9 @@ def _clean_style(raw: dict, current: dict) -> dict:
     return style
 
 
-def create_app(cfg: dict, backend: Backend | None = None) -> FastAPI:
-    state = App(cfg, backend)
+def create_app(cfg: dict, backend: Backend | None = None, vad_factory=None,
+               streams_file: Path | None = None) -> FastAPI:
+    state = App(cfg, backend, vad_factory, streams_file)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):

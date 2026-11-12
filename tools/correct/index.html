@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lahja Live corrections</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=IBM+Plex+Sans+Arabic:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#0a0f1f; --muted:#667085; --line:#eaecf0; --wash:#f7f8fa; --blue:#2563eb; --blue-wash:#eff4ff; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #fff; color: var(--ink); font: 16px/1.6 "IBM Plex Sans Arabic", Inter, system-ui, sans-serif; }
+  .wrap { max-width: 860px; margin: 0 auto; padding: 28px 20px 60px; display: grid; grid-template-columns: 1fr 240px; gap: 32px; }
+  header { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; }
+  h1 { font-size: 18px; margin: 0; }
+  .progress { flex: 1; margin-inline-start: 24px; height: 6px; border-radius: 3px; background: var(--wash); overflow: hidden; max-width: 320px; }
+  .progress span { display: block; height: 100%; background: var(--blue); width: 0; }
+  .count { color: var(--muted); font-size: 14px; margin-inline-start: 12px; font-family: Inter, sans-serif; }
+  .card { display: flex; flex-direction: column; gap: 14px; }
+  .meta { color: var(--muted); font-size: 14px; font-family: Inter, sans-serif; direction: ltr; text-align: right; }
+  audio { width: 100%; }
+  .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+  textarea { width: 100%; min-height: 140px; font: 22px/1.7 "IBM Plex Sans Arabic", sans-serif; border: 1px solid var(--line); border-radius: 12px; padding: 14px; resize: vertical; }
+  textarea:focus { outline: none; border-color: var(--blue); }
+  .draft { color: var(--muted); font-size: 15px; background: var(--wash); border-radius: 10px; padding: 10px 12px; }
+  button, select { font: inherit; border-radius: 10px; border: 1px solid var(--line); background: #fff; padding: 8px 14px; cursor: pointer; }
+  button.primary { background: var(--blue); border-color: var(--blue); color: #fff; font-weight: 600; }
+  label { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 14px; }
+  kbd { font: 12px Inter, sans-serif; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 4px; padding: 0 5px; direction: ltr; }
+  aside { font-size: 14px; color: var(--muted); }
+  aside h2 { font-size: 14px; color: var(--ink); margin: 0 0 8px; }
+  aside ul { padding-inline-start: 18px; margin: 0 0 18px; }
+  .saved { color: var(--blue); font-size: 14px; }
+  .empty { grid-column: 1 / -1; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>تصحيح النصوص</h1>
+    <div class="progress"><span id="bar"></span></div><span class="count" id="count"></span>
+  </header>
+  <main class="card" id="card" hidden>
+    <div class="meta" id="meta"></div>
+    <audio id="player" controls preload="auto"></audio>
+    <div class="row">
+      <button id="slow" type="button">سرعة 0.75×</button>
+      <button id="back" type="button">رجوع 3 ث</button>
+    </div>
+    <textarea id="text" dir="rtl" spellcheck="false"></textarea>
+    <div class="draft" id="draft"></div>
+    <div class="row">
+      <label>المحتوى <select id="content"><option value="talk">كلام</option><option value="gaming">لعب</option><option value="music">موسيقى في الخلفية</option><option value="guests">ضيوف</option><option value="other">أخرى</option></select></label>
+      <label><input type="checkbox" id="overlap"> أكثر من متحدث في نفس الوقت</label>
+    </div>
+    <div class="row">
+      <button class="primary" id="save" type="button">حفظ والتالي <kbd>⌘ Enter</kbd></button>
+      <button id="unusable" type="button">غير صالح</button>
+      <button id="prev" type="button">السابق</button>
+      <span class="saved" id="saved"></span>
+    </div>
+  </main>
+  <aside id="guide">
+    <h2>قواعد الكتابة</h2>
+    <ul>
+      <li>اكتب ما قيل بالضبط باللهجة، لا تحوله للفصحى.</li>
+      <li>بدون تشكيل.</li>
+      <li>الكلمات الإنجليزية بالحروف اللاتينية: <span dir="ltr">GG, Fortnite</span>.</li>
+      <li>الأرقام بالأرقام: 3، 25.</li>
+      <li>لا تكتب الضحك أو الأصوات.</li>
+      <li>إذا لم تفهم كلمة اكتب أقرب ما سمعت.</li>
+      <li>"غير صالح": موسيقى بكلمات، صوت غير واضح، أو ليس عربيًا.</li>
+    </ul>
+    <h2>اختصارات</h2>
+    <ul>
+      <li><kbd>⌘ Enter</kbd> حفظ والتالي</li>
+      <li><kbd>⌃ Space</kbd> تشغيل وإيقاف</li>
+      <li><kbd>⌃ ←</kbd> رجوع 3 ثوانٍ</li>
+    </ul>
+  </aside>
+  <p class="empty" id="empty" hidden>لا توجد مقاطع بعد. سجّل بثًا وشغّل <code dir="ltr">python -m tools.segment_recordings</code>.</p>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  let items = [], i = 0;
+  async function load() {
+    items = await (await fetch("/api/items")).json();
+    if (!items.length) { $("empty").hidden = false; return; }
+    $("card").hidden = false;
+    i = Math.max(0, items.findIndex(x => !x.correction));
+    if (i < 0) i = 0;
+    show();
+  }
+  function progress() {
+    const done = items.filter(x => x.correction).length;
+    $("bar").style.width = (100 * done / items.length) + "%";
+    $("count").textContent = `${done} / ${items.length}`;
+  }
+  function show() {
+    const it = items[i];
+    $("meta").textContent = `${it.id} · ${it.dialect || "?"} · ${it.duration.toFixed(1)} s`;
+    $("player").src = `/audio/${encodeURIComponent(it.id)}`;
+    $("player").playbackRate = 1;
+    $("text").value = it.correction ? it.correction.text : it.draft;
+    $("draft").textContent = "المسودة: " + it.draft;
+    $("content").value = it.correction?.content || "talk";
+    $("overlap").checked = !!it.correction?.overlap;
+    $("saved").textContent = it.correction ? (it.correction.status === "ok" ? "محفوظ" : "علّم كغير صالح") : "";
+    progress();
+    $("player").play().catch(() => {});
+    $("text").focus();
+  }
+  async function save(status) {
+    const it = items[i];
+    const body = { id: it.id, text: $("text").value, status, content: $("content").value, overlap: $("overlap").checked };
+    const r = await fetch("/api/correct", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    if (!r.ok) { $("saved").textContent = "تعذر الحفظ"; return; }
+    it.correction = body;
+    if (i < items.length - 1) { i++; show(); } else { progress(); $("saved").textContent = "انتهت المقاطع"; }
+  }
+  $("save").onclick = () => save("ok");
+  $("unusable").onclick = () => save("unusable");
+  $("prev").onclick = () => { if (i > 0) { i--; show(); } };
+  $("slow").onclick = () => { const p = $("player"); p.playbackRate = p.playbackRate === 1 ? 0.75 : 1; $("slow").textContent = p.playbackRate === 1 ? "سرعة 0.75×" : "سرعة 1×"; };
+  $("back").onclick = () => { $("player").currentTime = Math.max(0, $("player").currentTime - 3); };
+  document.addEventListener("keydown", e => {
+    if ((e.metaKey || e.ctrlKey) && e.key === "Enter") { e.preventDefault(); save("ok"); }
+    else if (e.ctrlKey && e.code === "Space") { e.preventDefault(); const p = $("player"); p.paused ? p.play() : p.pause(); }
+    else if (e.ctrlKey && e.key === "ArrowLeft") { e.preventDefault(); $("back").click(); }
+  });
+  load();
+})();
+</script>
+</body>
+</html>
