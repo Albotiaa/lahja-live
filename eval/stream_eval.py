@@ -29,11 +29,15 @@ import shutil
 import statistics
 from pathlib import Path
 
-from eval.metrics import ErrorCounts, replay_timeline, word_latency
+from rapidfuzz.distance import Levenshtein
+
+from eval.metrics import ErrorCounts, replay_timeline, utterance_cer, word_latency
 from eval.replay import load_audio, replay, server
-from eval.runs import finish, new_run
+from eval.runs import finish, new_run, require_clean
 from eval.sessions import build_sessions
+from eval.stats import block_bootstrap, make_blocks
 from lahja import config as C
+from lahja.delivery.normalise import for_scoring
 
 
 # Reference word times are trusted for latency only if the forced alignment
@@ -47,31 +51,88 @@ def trusted(w: dict) -> bool:
     return w.get("score", 0.0) >= MIN_ALIGN_SCORE and (w["end"] - w["start"]) <= MAX_WORD_S
 
 
+def _windows(utts: list[dict]) -> list[tuple[float, float]]:
+    """Each utterance owns the audio from halfway through the pause before it
+    to halfway through the pause after it."""
+    out = []
+    for i, u in enumerate(utts):
+        lo = 0.0 if i == 0 else (utts[i - 1]["offset"] + utts[i - 1]["duration"] + u["offset"]) / 2
+        hi = float("inf") if i == len(utts) - 1 else (u["offset"] + u["duration"] + utts[i + 1]["offset"]) / 2
+        out.append((lo, hi))
+    return out
+
+
+def _which(windows: list[tuple[float, float]], t: float) -> int:
+    for i, (lo, hi) in enumerate(windows):
+        if lo <= t < hi:
+            return i
+    return len(windows) - 1
+
+
+# Display time is about a second behind speech; churn (rewrites) is attributed
+# to the utterance being spoken roughly this long before it appeared.
+CHURN_LAG_S = 1.0
+
+
 def score_session(sess: dict, res) -> dict:
-    ref_text = " ".join(u["text"] for u in sess["utterances"])
+    utts = sess["utterances"]
+    ref_text = " ".join(u["text"] for u in utts)
     hyp_text = res.committed_text()
     ec = ErrorCounts()
     ec.add(ref_text, hyp_text)
     tl = replay_timeline(res.updates())
-    ref_words, ref_ends, ref_ok, unaligned = [], [], [], 0
-    for u in sess["utterances"]:
+    ref_words, ref_ends, ref_ok, ref_utt, unaligned = [], [], [], [], 0
+    for i, u in enumerate(utts):
         if u["words"]:
             ref_words += [w["text"] for w in u["words"]]
             ref_ends += [w["end"] for w in u["words"]]
             ref_ok += [trusted(w) for w in u["words"]]
+            ref_utt += [i] * len(u["words"])
         else:
             unaligned += 1
     lat = word_latency(tl, ref_words, ref_ends, ref_ok) if ref_words else None
+
+    # Per-utterance records: committed words attributed by their audio time,
+    # so CIs can be computed by resampling blocks of utterances.
+    win = _windows(utts)
+    per = [{"offset": u["offset"], "duration": u["duration"], "hyp": [], "draft": [], "commit": [],
+            "app": 0, "ret": 0} for u in utts]
+    unattributed = 0
+    for e in res.events:
+        if e.get("type") != "update":
+            continue
+        for w in e["commit"]:
+            if w.get("start") is None or w.get("end") is None:
+                unattributed += 1
+                continue
+            per[_which(win, (w["start"] + w["end"]) / 2)]["hyp"].append(w["text"])
+    if lat:
+        for d, c, r in zip(lat.draft, lat.commit, lat.ref_idx):
+            per[ref_utt[r]]["draft"].append(d)
+            per[ref_utt[r]]["commit"].append(c)
+    for t_, app, ret in tl.churn:
+        k = _which(win, t_ - CHURN_LAG_S)
+        per[k]["app"] += app
+        per[k]["ret"] += ret
+    utt_edits = 0
+    for u, rec in zip(utts, per):
+        hyp = " ".join(rec.pop("hyp"))
+        ce, cr = utterance_cer(u["text"], hyp)
+        rw, hw = for_scoring(u["text"]).split(), for_scoring(hyp).split()
+        rec.update(ce=ce, cr=cr, we=Levenshtein.distance(rw, hw), wr=len(rw))
+        utt_edits += ce
     return {
-        "session": sess["session"], "audio_s": sess["duration"], "utterances": len(sess["utterances"]),
+        "session": sess["session"], "audio_s": sess["duration"], "utterances": len(utts),
         "unaligned_utterances": unaligned, "untrusted_ref_words": ref_ok.count(False),
         "char_edits": ec.char_edits, "char_ref": ec.char_ref, "word_edits": ec.word_edits, "word_ref": ec.word_ref,
         "cer": round(ec.cer, 4), "wer": round(ec.wer, 4),
+        "utterance_cer": round(utt_edits / max(1, sum(r["cr"] for r in per)), 4),
+        "unattributed_words": unattributed,
         "latency": lat.summary() if lat else None,
         "draft_lat": lat.draft if lat else [], "commit_lat": lat.commit if lat else [],
         "appeared": tl.appeared, "retracted": tl.retracted, "rewrite_share": round(tl.rewrite_share, 4),
         **integrity(res), "dropped": res.summary["dropped"], "send_lag_max_s": round(res.send_lag_max_s, 3),
-        "hyp": hyp_text, "ref": ref_text,
+        "utts": per, "hyp": hyp_text, "ref": ref_text,
     }
 
 
@@ -94,14 +155,37 @@ def pct(xs: list[float], q: float) -> float | None:
     return round(xs[min(len(xs) - 1, int(round(q * (len(xs) - 1))))], 3)
 
 
-def pool(rows: list[dict]) -> dict:
+def _quant(xs: list[float], q: float) -> float:
+    if not xs:
+        return float("nan")
+    xs = sorted(xs)
+    return xs[min(len(xs) - 1, int(round(q * (len(xs) - 1))))]
+
+
+UNIT_STATS = {
+    "cer": lambda us: sum(u["ce"] for u in us) / max(1, sum(u["cr"] for u in us)),
+    "draft_median": lambda us: _quant([x for u in us for x in u["draft"]], 0.5),
+    "draft_p95": lambda us: _quant([x for u in us for x in u["draft"]], 0.95),
+    "commit_median": lambda us: _quant([x for u in us for x in u["commit"]], 0.5),
+    "share_draft_gt_1_5": lambda us: _share([x for u in us for x in u["draft"]], 1.5),
+    "share_draft_gt_2_5": lambda us: _share([x for u in us for x in u["draft"]], 2.5),
+    "share_commit_gt_3_0": lambda us: _share([x for u in us for x in u["commit"]], 3.0),
+    "rewrite_share": lambda us: sum(u["ret"] for u in us) / sum(u["app"] for u in us) if sum(u["app"] for u in us) else float("nan"),
+}
+
+
+def _share(xs: list[float], limit: float) -> float:
+    return sum(1 for x in xs if x > limit) / len(xs) if xs else float("nan")
+
+
+def pool(rows: list[dict], B: int = 1000) -> dict:
     ce, cr = sum(r["char_edits"] for r in rows), sum(r["char_ref"] for r in rows)
     we, wr = sum(r["word_edits"] for r in rows), sum(r["word_ref"] for r in rows)
     d = [x for r in rows for x in r["draft_lat"]]
     c = [x for r in rows for x in r["commit_lat"]]
     ref_words = sum((r["latency"] or {}).get("reference_words", 0) for r in rows)
     app, ret = sum(r["appeared"] for r in rows), sum(r["retracted"] for r in rows)
-    return {
+    out = {
         "sessions": len(rows), "audio_min": round(sum(r["audio_s"] for r in rows) / 60, 1),
         "cer": round(ce / cr, 4) if cr else None, "wer": round(we / wr, 4) if wr else None,
         "draft_latency_s": {"median": round(statistics.median(d), 3) if d else None, "p95": pct(d, 0.95), "n": len(d)},
@@ -114,7 +198,21 @@ def pool(rows: list[dict]) -> dict:
                  and max(r["send_lag_max_s"] for r in rows) < 0.5,
         "send_lag_max_s": max(r["send_lag_max_s"] for r in rows),
         "unaligned_utterances": sum(r["unaligned_utterances"] for r in rows),
+        "per_session": {r["session"]: {"cer": r["cer"], "draft_median": (r["latency"] or {}).get("draft", {}).get("median"),
+                                       "rewrite_share": r["rewrite_share"]} for r in rows},
     }
+    if all("utts" in r for r in rows):
+        blocks = [make_blocks(r["utts"]) for r in rows]
+        units = [u for r in rows for u in r["utts"]]
+        out["block_bootstrap"] = {
+            "note": "95% CI from resampling ~30 s blocks of utterances within each session (stratified by session); "
+                    "between-run and between-session variance are not included.",
+            "blocks": sum(len(b) for b in blocks),
+            **{name: {"estimate": round(f(units), 4), "ci95": [round(x, 4) for x in block_bootstrap(blocks, f, B=B)]}
+               for name, f in UNIT_STATS.items()},
+        }
+        out["utterance_cer_gap"] = round(UNIT_STATS["cer"](units) - (ce / cr if cr else 0), 4)
+    return out
 
 
 async def run_sessions(base: str, sessions: list[Path], run_dir: Path) -> list[dict]:
@@ -142,13 +240,15 @@ async def run_sessions(base: str, sessions: list[Path], run_dir: Path) -> list[d
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--sets", nargs="+", required=True)
-    ap.add_argument("--minutes", type=float, default=10.0, help="audio per set")
-    ap.add_argument("--session-min", type=float, default=5.0)
+    ap.add_argument("--minutes", type=float, default=10.0, help="speech audio per set")
+    ap.add_argument("--session-min", type=float, default=3.0)
     ap.add_argument("--name", required=True)
     ap.add_argument("--config", action="append", default=[])
     ap.add_argument("--set", action="append", default=[], help="config override section.key=value")
+    ap.add_argument("--allow-dirty", action="store_true", help="run from uncommitted code (not reportable)")
     a = ap.parse_args()
 
+    require_clean(a.allow_dirty)
     cfg = C.load(*a.config, sets=a.set)
     run_dir = new_run(f"stream-{a.name}", cfg, {"system": "lahja-streaming", "sets": a.sets,
                                                  "minutes_per_set": a.minutes, "overrides": a.set})

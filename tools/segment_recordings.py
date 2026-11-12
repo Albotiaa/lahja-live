@@ -1,10 +1,13 @@
 """Cut consented stream recordings into speech segments and draft transcripts.
 
 For each recording in data/manifests/own_recordings_raw.jsonl: Silero VAD
-finds speech, segments are merged up to 25 s at pauses, and the dialect
-checkpoint writes a draft transcript that a native speaker then corrects in
-the correction page (tools/correct). Long non-speech stretches (music, game
-audio, silence) are saved as candidates for the non-speech set.
+finds speech with a permissive setting (threshold 0.3, 300 ms padding, so
+the reference is not limited to what the pipeline's own VAD keeps), segments
+are merged up to 25 s at pauses, and a draft transcript is written by a model
+that is *not* one of the compared systems (Whisper large-v3, converted to
+models/mlx/large-v3), so corrected references do not favour any system
+(protocol C12). Long non-speech stretches are saved only as *candidates*;
+they enter the non-speech set after the student confirms them by listening.
 
     python -m tools.segment_recordings
 """
@@ -25,7 +28,7 @@ MIN_NONSPEECH_S = 20.0
 
 
 def speech_regions(audio: np.ndarray) -> list[tuple[int, int]]:
-    vad = SileroVAD(threshold=0.5, min_silence_ms=400, speech_pad_ms=150)
+    vad = SileroVAD(threshold=0.3, min_silence_ms=400, speech_pad_ms=300)
     regions, start = [], None
     for i in range(0, len(audio), 1600):
         for ev in vad.process(audio[i:i + 1600]):
@@ -62,7 +65,11 @@ def main() -> None:
     if drafts_path.exists():
         done = {json.loads(l)["recording"] for l in drafts_path.read_text(encoding="utf-8").splitlines() if l.strip()}
     cfg = C.load()
-    backend = MLXBackend(cfg)
+    drafter = C.ROOT / "models" / "mlx" / "large-v3"
+    if not (drafter / "weights.safetensors").exists():
+        raise SystemExit("neutral drafter missing: convert openai/whisper-large-v3 to models/mlx/large-v3 "
+                         "(python -m tools.convert_mlx models/hf/openai__whisper-large-v3 models/mlx/large-v3)")
+    backend = MLXBackend(cfg, model_path=str(drafter))
     seg_dir = C.ROOT / "data" / "recordings" / "segments"
     ns_dir = C.ROOT / "data" / "recordings" / "nonspeech"
     seg_dir.mkdir(parents=True, exist_ok=True)
@@ -89,7 +96,7 @@ def main() -> None:
                 sid = f"{rec['creator']}-{rec['audio'].split('/')[-1][:-4]}-{k:04d}"
                 p = seg_dir / f"{sid}.wav"
                 sf.write(p, seg, SR, subtype="PCM_16")
-                draft = backend.decode(seg, align=False).text
+                draft = backend.decode(seg, align=False).text   # drafter: Whisper large-v3 (not compared)
                 out.write(json.dumps({"id": sid, "recording": rec["audio"], "creator": rec["creator"],
                                       "dialect": rec.get("dialect"), "audio": str(p.relative_to(C.ROOT)),
                                       "start": round(s / SR, 2), "duration": round(len(seg) / SR, 2),

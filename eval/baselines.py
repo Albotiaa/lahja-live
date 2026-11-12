@@ -12,39 +12,20 @@ from __future__ import annotations
 
 import argparse
 import json
-import random
 import statistics
 from pathlib import Path
 
 import soundfile as sf
+from rapidfuzz.distance import Levenshtein
 
 from eval.metrics import ErrorCounts, utterance_cer
-from eval.runs import finish, new_run
+from eval.runs import finish, new_run, require_clean
+from eval.stats import bootstrap_rate
+from lahja.delivery.normalise import for_scoring
 from lahja import config as C
 from lahja.backends.mlx_backend import MLXBackend
 
 TEST_SETS = ["gulf_sada22", "gulf_casablanca_uae", "egy_casablanca", "msa_fleurs", "cs_mixat_tri"]
-
-
-def bootstrap_cer(rows: list[dict], n: int = 2000, seed: int = 4312, cluster: str | None = None) -> tuple[float, float]:
-    """95% percentile bootstrap CI of pooled CER. With `cluster`, whole
-    clusters (speaker, recording) are resampled instead of utterances."""
-    rng = random.Random(seed)
-    groups: dict[str, list[dict]] = {}
-    for r in rows:
-        key = str(r.get(cluster)) if cluster else r["id"]
-        groups.setdefault(key, []).append(r)
-    keys = list(groups)
-    stats = []
-    for _ in range(n):
-        e = t = 0
-        for k in (rng.choice(keys) for _ in keys):
-            for r in groups[k]:
-                e += r["char_edits"]
-                t += r["char_ref"]
-        stats.append(e / t if t else float("nan"))
-    stats.sort()
-    return stats[int(0.025 * n)], stats[int(0.975 * n) - 1]
 
 
 def run_set(backend: MLXBackend, set_id: str, out, limit: int | None) -> dict:
@@ -57,19 +38,25 @@ def run_set(backend: MLXBackend, set_id: str, out, limit: int | None) -> dict:
         try:
             audio, sr = sf.read(C.ROOT / it["audio"], dtype="float32")
             res = backend.decode(audio, align=False)
-        except Exception as exc:  # counted and reported, never dropped silently
+        except Exception as exc:  # scored as an empty hypothesis (all deletions), and listed
             failures.append({"id": it["id"], "error": repr(exc)})
-            continue
-        ec.add(it["text"], res.text)
-        edits, ref_len = utterance_cer(it["text"], res.text)
-        row = {"id": it["id"], "set": set_id, "ref": it["text"], "hyp": res.text,
-               "char_edits": edits, "char_ref": ref_len, "decode_s": round(res.seconds, 3),
-               "no_speech_skip": res.extra.get("no_speech_skip"), "compression_ratio": round(res.compression_ratio, 3),
+            res = None
+        hyp = res.text if res is not None else ""
+        ec.add(it["text"], hyp)
+        edits, ref_len = utterance_cer(it["text"], hyp)
+        rw, hw = for_scoring(it["text"]).split(), for_scoring(hyp).split()
+        row = {"id": it["id"], "set": set_id, "ref": it["text"], "hyp": hyp, "failed": res is None,
+               "char_edits": edits, "char_ref": ref_len,
+               "word_edits": Levenshtein.distance(rw, hw), "word_ref": len(rw),
+               "decode_s": round(res.seconds, 3) if res else None,
+               "no_speech_skip": res.extra.get("no_speech_skip") if res else None,
+               "compression_ratio": round(res.compression_ratio, 3) if res else None,
                "duration": it["duration"], "meta": it.get("meta", {})}
         rows.append(row)
         out.write(json.dumps(row, ensure_ascii=False) + "\n")
     per_utt = [r["char_edits"] / r["char_ref"] for r in rows if r["char_ref"]]
-    lo, hi = bootstrap_cer(rows) if rows else (float("nan"), float("nan"))
+    ci = bootstrap_rate(rows, None, B=2000)["ci95"] if rows else [float("nan"), float("nan")]
+    lo, hi = ci
     return {
         "utterances": len(items), "scored": len(rows), "failures": failures,
         "audio_min": round(sum(r["duration"] for r in rows) / 60, 1),
@@ -77,8 +64,7 @@ def run_set(backend: MLXBackend, set_id: str, out, limit: int | None) -> dict:
         "cer_ci95_utterance_bootstrap": [round(lo, 4), round(hi, 4)],
         "cer_mean_per_utterance": round(statistics.fmean(per_utt), 4) if per_utt else None,
         "no_speech_skips": sum(1 for r in rows if r["no_speech_skip"]),
-        "loops_cr_gt_2.4": sum(1 for r in rows if r["compression_ratio"] > 2.4),
-        "rtf": round(sum(r["decode_s"] for r in rows) / max(1e-9, sum(r["duration"] for r in rows)), 4),
+        "loops_cr_gt_2.4": sum(1 for r in rows if (r["compression_ratio"] or 0) > 2.4),
     }
 
 
@@ -88,8 +74,10 @@ def main() -> None:
     ap.add_argument("--name", required=True)
     ap.add_argument("--sets", nargs="*", default=TEST_SETS)
     ap.add_argument("--limit", type=int, default=None, help="first N utterances per set (smoke test)")
+    ap.add_argument("--allow-dirty", action="store_true", help="run from uncommitted code (not reportable)")
     a = ap.parse_args()
 
+    require_clean(a.allow_dirty)
     cfg = C.load()
     cfg["model"]["mlx_path"] = a.model
     run_dir = new_run(f"offline-{a.name}", cfg, {"system": f"offline {a.name}", "sets": a.sets, "limit": a.limit})

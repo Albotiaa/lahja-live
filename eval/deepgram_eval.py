@@ -29,13 +29,25 @@ import numpy as np
 from websockets.asyncio.client import connect
 
 from eval.replay import FRAME, ReplayResult, load_audio
-from eval.runs import finish, new_run
+from eval.runs import finish, new_run, require_clean
 from eval.sessions import build_sessions
 from eval.stream_eval import pool, score_session
 from lahja import config as C
 
-LANG = {"gulf_sada22": "ar-SA", "gulf_casablanca_uae": "ar-AE", "egy_casablanca": "ar-EG",
-        "msa_fleurs": "ar", "cs_mixat_tri": "ar-AE"}
+DIALECT = {"gulf_sada22": "ar-SA", "gulf_casablanca_uae": "ar-AE", "egy_casablanca": "ar-EG",
+           "msa_fleurs": "ar", "cs_mixat_tri": "ar-AE",
+           "gulf_sada22_dev": "ar-SA", "egy_casablanca_dev": "ar-EG", "msa_fleurs_dev": "ar"}
+
+
+def language_for(set_id: str, mode: str) -> str:
+    """mode 'ar': one generic Arabic code for every set (like Lahja Live, which
+    has no dialect selector); 'dialect': the set's dialect code (information
+    Lahja Live is not given); 'multi': Nova-3 multilingual code-switching."""
+    if mode == "ar":
+        return "ar"
+    if mode == "multi":
+        return "multi"
+    return DIALECT[set_id]
 ENDPOINT = "wss://api.deepgram.com/v1/listen"
 
 
@@ -60,6 +72,9 @@ async def stream_session(audio: np.ndarray, language: str, key: str) -> ReplayRe
     t0_box: list[float] = []
     async with connect(f"{ENDPOINT}?{urlencode(params)}", additional_headers={"Authorization": f"Token {key}"},
                        max_size=1 << 22) as ws:
+        t_ping = time.monotonic()
+        await (await ws.ping())
+        rtt_ms = round((time.monotonic() - t_ping) * 1000, 1)   # network round trip from the test machine
 
         async def reader():
             async for raw in ws:
@@ -69,7 +84,8 @@ async def stream_session(audio: np.ndarray, language: str, key: str) -> ReplayRe
                     res.control.append({"t": now - t0_box[0] if t0_box else None, **{k: msg.get(k) for k in ("type", "error", "description")}})
                     continue
                 alt = (msg.get("channel", {}).get("alternatives") or [{}])[0]
-                words = [{"text": w.get("punctuated_word") or w["word"]} for w in alt.get("words", [])]
+                words = [{"text": w.get("punctuated_word") or w["word"], "start": w.get("start"), "end": w.get("end"),
+                          "prob": w.get("confidence")} for w in alt.get("words", [])]
                 ev = {"type": "update", "t": now - t0_box[0], "deepgram_final": msg.get("is_final")}
                 if msg.get("is_final"):
                     ev.update(commit=words, drafts=[])
@@ -92,7 +108,9 @@ async def stream_session(audio: np.ndarray, language: str, key: str) -> ReplayRe
             await asyncio.wait_for(rd, timeout=30)
         except asyncio.TimeoutError:
             rd.cancel()
+            res.control.append({"type": "timeout", "error": "no close after CloseStream within 30 s"})
     res.summary = {"stopped": True, "passes": len(res.events), "errors": sum(1 for c in res.control if c.get("error")),
+                   "rtt_ms": rtt_ms,
                    "decode_failures": 0, "dropped_finals": 0, "undecoded_finals": 0, "no_speech_skips": 0, "dropped": {}}
     return res
 
@@ -101,18 +119,22 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--sets", nargs="+", required=True)
     ap.add_argument("--minutes", type=float, default=10.0)
-    ap.add_argument("--session-min", type=float, default=5.0)
+    ap.add_argument("--session-min", type=float, default=3.0)
+    ap.add_argument("--language-mode", choices=["ar", "dialect", "multi"], default="ar")
+    ap.add_argument("--allow-dirty", action="store_true", help="run from uncommitted code (not reportable)")
     a = ap.parse_args()
+    require_clean(a.allow_dirty)
     key = api_key()
-    cfg = {"system": "deepgram-nova-3", "endpoint": ENDPOINT, "languages": {s: LANG[s] for s in a.sets},
+    cfg = {"system": "deepgram-nova-3", "endpoint": ENDPOINT, "language_mode": a.language_mode,
+           "languages": {s: language_for(s, a.language_mode) for s in a.sets},
            "interim_results": True, "endpointing_ms": 300}
-    run_dir = new_run("deepgram", cfg, {"system": "deepgram nova-3 streaming", "sets": a.sets, "minutes_per_set": a.minutes})
+    run_dir = new_run(f"deepgram-{a.language_mode}", cfg, {"system": "deepgram nova-3 streaming", "sets": a.sets, "minutes_per_set": a.minutes})
     metrics, all_rows = {"system": "deepgram-nova-3", "sets": {}}, []
     for set_id in a.sets:
         rows = []
         for sp in build_sessions(set_id, a.minutes, a.session_min):
             sess = json.loads(sp.read_text(encoding="utf-8"))
-            res = asyncio.run(stream_session(load_audio(C.ROOT / sess["audio"]), LANG[set_id], key))
+            res = asyncio.run(stream_session(load_audio(C.ROOT / sess["audio"]), language_for(set_id, a.language_mode), key))
             row = score_session(sess, res)
             row["set"] = set_id
             rows.append(row)

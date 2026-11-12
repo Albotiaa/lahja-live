@@ -1,0 +1,36 @@
+{
+ "training_rows": 54533,
+ "near_threshold": 0.1,
+ "sets": {
+  "gulf_sada22": {
+   "utterances": 639,
+   "exact": [],
+   "near": [],
+   "flagged_share": 0.0
+  },
+  "gulf_casablanca_uae": {
+   "utterances": 813,
+   "exact": [],
+   "near": [],
+   "flagged_share": 0.0
+  },
+  "egy_casablanca": {
+   "utterances": 834,
+   "exact": [],
+   "near": [],
+   "flagged_share": 0.0
+  },
+  "msa_fleurs": {
+   "utterances": 327,
+   "exact": [],
+   "near": [],
+   "flagged_share": 0.0
+  },
+  "cs_mixat_tri": {
+   "utterances": 138,
+   "exact": [],
+   "near": [],
+   "flagged_share": 0.0
+  }
+ }
+}
