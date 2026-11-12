@@ -121,6 +121,8 @@ def main() -> None:
     ap.add_argument("--minutes", type=float, default=10.0)
     ap.add_argument("--session-min", type=float, default=3.0)
     ap.add_argument("--language-mode", choices=["ar", "dialect", "multi"], default="ar")
+    ap.add_argument("--name", default=None,
+                    help="run name suffix (default: the language mode); dev checks use dev-<mode>, smoke tests smoke")
     ap.add_argument("--allow-dirty", action="store_true", help="run from uncommitted code (not reportable)")
     a = ap.parse_args()
     require_clean(a.allow_dirty)
@@ -128,7 +130,7 @@ def main() -> None:
     cfg = {"system": "deepgram-nova-3", "endpoint": ENDPOINT, "language_mode": a.language_mode,
            "languages": {s: language_for(s, a.language_mode) for s in a.sets},
            "interim_results": True, "endpointing_ms": 300}
-    run_dir = new_run(f"deepgram-{a.language_mode}", cfg, {"system": "deepgram nova-3 streaming", "sets": a.sets, "minutes_per_set": a.minutes})
+    run_dir = new_run(f"deepgram-{a.name or a.language_mode}", cfg, {"system": "deepgram nova-3 streaming", "sets": a.sets, "minutes_per_set": a.minutes})
     metrics, all_rows = {"system": "deepgram-nova-3", "sets": {}}, []
     for set_id in a.sets:
         rows = []
