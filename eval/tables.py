@@ -147,7 +147,7 @@ def offline_table() -> None:
           {"stock": sto, "dialect": dia},
           "Offline, one pass per utterance, greedy, Arabic forced, no timestamps; CER pooled over the set after scoring "
           "normalisation. Intervals: percentile bootstrap (10,000 resamples) over utterances and, where a grouping exists, "
-          "over clusters (FLEURS: same sentence; Casablanca: same source video). Where no speaker or episode ids exist "
+          "over clusters (FLEURS: same sentence; Casablanca: same segment-id prefix, mostly single utterances). Where no speaker or episode ids exist "
           "(SADA, Mixat), utterances that share them are treated as independent, so the intervals understate uncertainty; "
           "they describe this test split, not the variety in general. Δ = dialect − stock on the same utterances: paired "
           "bootstrap over clusters (utterances where none exist) and a two-sided sign-flip randomisation test (10,000 "
@@ -234,16 +234,28 @@ def q2_table() -> None:
                      for p in (ROOT / "data" / "sessions" / s).glob(f"{s}-s*.json")}
         units = []   # one unit per utterance: streaming and offline edits on the same reference
         blocks = []
+        excluded = 0
         for r in srows:
             sd = sess_defs[r["session"]]
+            # Match by position in the session, not by list order: a later run (e.g. capacity) may have
+            # rebuilt the session file with other settings. Any utterance of the run that the current file
+            # does not describe is an error, never a silent drop.
+            by_off = {(round(u["offset"], 2), round(u["duration"], 2)): u for u in sd["utterances"]}
             utts = []
-            for u_def, u in zip(sd["utterances"], r["utts"]):
+            for u in r["utts"]:
+                u_def = by_off.get((round(u["offset"], 2), round(u["duration"], 2)))
+                if u_def is None:
+                    raise SystemExit(f"q2: {r['session']} no longer matches run {run.name}; rebuild the sessions "
+                                     f"with eval.sessions.build_sessions('{s}', <minutes of that run>) first")
                 off = hd.get(u_def["id"])
                 if off is None or off["char_ref"] != u["cr"]:
+                    excluded += 1
                     continue
                 utts.append({**u, "off_ce": off["char_edits"]})
             units += utts
             blocks.append(make_blocks(utts))
+        if excluded:
+            print(f"q2 {s}: {excluded} utterances excluded (no offline row or reference length differs)")
         stream = lambda us: sum(u["ce"] for u in us) / max(1, sum(u["cr"] for u in us))
         offl = lambda us: sum(u["off_ce"] for u in us) / max(1, sum(u["cr"] for u in us))
         delta = lambda us: stream(us) - offl(us)

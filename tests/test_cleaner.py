@@ -95,3 +95,13 @@ def test_utterance_mode_drops_a_listed_phrase_only_as_a_whole_utterance(tmp_path
     # Inside a sentence it is never touched.
     commit, _ = c.clean_update([w("قلت"), w("شنو"), w("صار")], [], final=True)
     assert [x.text for x in commit] == ["قلت", "شنو", "صار"]
+
+
+def test_punctuation_alone_is_never_a_caption(tmp_path):
+    # I-20: a lone "." was shown as a phantom caption on non-speech audio
+    c = cleaner(tmp_path)
+    commit, drafts = c.clean_update([w(".")], [w("؟")], final=False)
+    assert commit == [] and drafts == []
+    assert c.dropped["punctuation"] == 1          # counted on committed words only
+    shown = c.clean([w("شنو؟"), w("."), w("طيب")])
+    assert [x.text for x in shown] == ["شنو؟", "طيب"]
