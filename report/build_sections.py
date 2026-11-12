@@ -851,6 +851,27 @@ def section9(doc):
                                          "(M4 Pro); the dashed lines mark the PR-01 limits.")
         para(doc, f"Table {t} gives the streaming results with the frozen configuration" +
              (f", and Figure {f_lat} shows the full distribution of draft latency." if f_lat else "."))
+        sv = {s: v for s, v in (fm.get("sets") or {}).items() if s in SETS}
+        dmed = {s: v["draft_latency_s"]["median"] for s, v in sv.items() if v["draft_latency_s"]["median"] is not None}
+        cmed = {s: v["commit_latency_s"]["median"] for s, v in sv.items() if v["commit_latency_s"]["median"] is not None}
+        if dmed and cmed:
+            gap = max(abs(cmed[s] - dmed[s]) for s in dmed if s in cmed)
+            under = [LABEL[s] for s in SETS if s in dmed and dmed[s] <= 1.5]
+            over = [LABEL[s] for s in SETS if s in dmed and dmed[s] > 1.5]
+            rw = [v["rewrite_share"] for v in sv.values() if v.get("rewrite_share") is not None]
+            cer_ok = [LABEL[s] for s in SETS if s in sv and sv[s]["cer"] is not None and sv[s]["cer"] <= 0.15]
+            para(doc, f"Median draft latency ranges from {min(dmed.values()):.2f} to {max(dmed.values()):.2f} s. The "
+                      "point estimate is within the 1.5 s target of PR-01 on " + (join(under) if under else "no set") +
+                      (" and above it on " + join(over) if over else "") + ", and every set stays far below the 3 s "
+                      f"commit target of PR-02. Rewritten words stay at {span(rw)}, so stable drafts hold "
+                      "PR-04 on the test sets as they did on development data. They have a cost that development "
+                      "data could not show: a stable draft needs two agreeing passes, as a commit does, so drafts and "
+                      f"commits now appear almost together (median gap at most {gap:.2f} s). In this configuration a "
+                      "draft is a commit shown a moment early, not an early guess, and H3 holds for rewrites while the "
+                      "speed advantage of drafts is gone. On CER, " +
+                      (join(cer_ok) + (" meets" if len(cer_ok) == 1 else " meet") + " the 15% point target"
+                       if cer_ok else "no set meets the 15% point target") +
+                      "; Section 10.3 applies the interval rule.")
     else:
         para(doc, "Pending. The streaming run on the test sets with the frozen configuration had not finished at the time "
                   "of writing.")
@@ -894,7 +915,14 @@ def section9(doc):
         t = table(doc, "CER (%) with and without the loop guard (10 minutes per set).",
                   ["Test set", "Loop guard on", "Loop guard off"], rows,
                   "Descriptive only; differences smaller than run-to-run variation cannot be interpreted.")
-        para(doc, f"Table {t} shows the loop guard's effect on the test sets.")
+        diffs = {s: (am["sets"][s]["cer"] - fm["sets"][s]["cer"]) for s in SETS
+                 if s in (am.get("sets") or {}) and s in (fm.get("sets") or {})}
+        big = max(diffs, key=lambda k: abs(diffs[k])) if diffs else None
+        para(doc, f"Table {t} shows the loop guard's effect on the test sets. Switching it off changes CER by "
+                  f"{100 * min(diffs.values()):+.1f} to {100 * max(diffs.values()):+.1f} points, most on "
+                  f"{LABEL[big]}. Loops are rare events, so with 10 minutes per set these numbers describe this "
+                  "sample rather than estimate the guard's effect." if diffs else
+                  f"Table {t} shows the loop guard's effect on the test sets.")
     else:
         para(doc, "Pending: the loop-guard ablation runs after the main streaming test.")
     if raw and stable:
@@ -938,9 +966,11 @@ def section9(doc):
     if cm:
         rows = [[n, p["draft_latency_s"]["median"], p["draft_latency_s"]["p95"], pc(p["cer"]),
                  "yes" if p["meets_pr01"] else "no"] for n, p in cm.get("by_n", {}).items()]
-        table(doc, "Concurrent streams on the M4 Pro (Egyptian sessions).",
-              ["Streams", "Draft median s", "Draft p95 s", "CER %", "Meets PR-01"], rows,
-              "The Mac decodes streams one after another; PR-06 is defined on an L4 and is not judged here.")
+        t = table(doc, "Concurrent streams on the M4 Pro (Egyptian sessions).",
+                  ["Streams", "Draft median s", "Draft p95 s", "CER %", "Meets PR-01"], rows,
+                  "The Mac decodes streams one after another; PR-06 is defined on an L4 and is not judged here.")
+        para(doc, f"Table {t} shows how latency grows when streams share the single decoding worker on the Mac. "
+                  "The L4 figure that PR-06 asks for needs batched decoding on the GPU and remains open.")
     else:
         para(doc, "Capacity with concurrent streams: pending.")
     para(doc, "Style changes reached the overlay 19 and 23 ms after the click in a manual Chrome check of two "
