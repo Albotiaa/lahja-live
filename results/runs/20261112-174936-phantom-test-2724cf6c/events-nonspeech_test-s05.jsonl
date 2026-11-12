@@ -1,0 +1,9 @@
+{"type": "style", "preset": "boxed", "size": 1.0, "position": "middle", "t": null}
+{"type": "update", "seq": 1, "kind": "partial", "stream_s": 238.5, "audio_end_s": 238.0, "commit": [], "drafts": [], "t": 238.55635483399965}
+{"type": "update", "seq": 2, "kind": "final", "stream_s": 238.9, "audio_end_s": 238.152, "commit": [{"text": ".", "latin": false, "start": 237.688, "end": 237.788, "prob": 0.277}], "drafts": [], "t": 238.9427431669901}
+{"type": "clear", "t": 241.23304920899682}
+{"type": "update", "seq": 3, "kind": "partial", "stream_s": 388.4, "audio_end_s": 387.9, "commit": [], "drafts": [], "t": 388.419899584027}
+{"type": "update", "seq": 4, "kind": "partial", "stream_s": 388.8, "audio_end_s": 388.4, "commit": [], "drafts": [], "t": 388.87446225003805}
+{"type": "update", "seq": 5, "kind": "partial", "stream_s": 389.3, "audio_end_s": 388.9, "commit": [], "drafts": [], "t": 389.3834448750131}
+{"type": "update", "seq": 6, "kind": "final", "stream_s": 389.8, "audio_end_s": 389.032, "commit": [{"text": "اياني", "latin": false, "start": 387.576, "end": 388.036, "prob": 0.449}, {"text": "بلوس.", "latin": false, "start": 388.036, "end": 388.856, "prob": 0.855}], "drafts": [], "t": 389.83645391702885}
+{"type": "clear", "t": 392.1133236250025}

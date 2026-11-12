@@ -1,0 +1,32 @@
+{
+  "run_id": "20261112-174936-phantom-test-2724cf6c",
+  "name": "phantom-test",
+  "started": "2026-11-12T17:49:36",
+  "config_sha1": "2724cf6c",
+  "git": {
+    "commit": "d855a726e895d1f0c9b21c71aa00754bf5ad06b7",
+    "dirty": false
+  },
+  "hashes": {
+    "for_scoring": "ee5d6cdef853752e",
+    "metrics": "1802e0d098b0662b",
+    "default_config": "784c6b5ba4707c02",
+    "manifest:nonspeech_test": "9b9ff5b33d31db78",
+    "align:nonspeech_test": "missing"
+  },
+  "machine": {
+    "platform": "macOS-26.6.2-arm64-arm-64bit-Mach-O",
+    "processor": "arm",
+    "python": "3.13.5"
+  },
+  "system": "lahja-streaming",
+  "split": "nonspeech_test",
+  "sets": [
+    "nonspeech_test"
+  ],
+  "configs": [
+    "configs/final.yaml"
+  ],
+  "overrides": [],
+  "finished": "2026-11-12T18:52:35"
+}

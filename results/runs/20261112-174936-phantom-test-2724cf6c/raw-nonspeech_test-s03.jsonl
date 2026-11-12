@@ -1,0 +1,5 @@
+{"seq": 1, "kind": "partial", "wall": 1794496993.284189, "stream_s": 182.7, "audio_end_s": 182.2, "decode_s": 0.4996, "no_speech_skip": false, "commit": [], "drafts": []}
+{"seq": 2, "kind": "final", "wall": 1794496993.6729212, "stream_s": 183.1, "audio_end_s": 182.344, "decode_s": 0.3884, "no_speech_skip": false, "commit": [{"text": "آه.", "start": 181.816, "end": 182.096, "prob": 0.7900390625}], "drafts": []}
+{"seq": 3, "kind": "partial", "wall": 1794496995.262238, "stream_s": 184.7, "audio_end_s": 184.3, "decode_s": 0.4058, "no_speech_skip": false, "commit": [], "drafts": []}
+{"seq": 4, "kind": "partial", "wall": 1794496995.7646239, "stream_s": 185.2, "audio_end_s": 184.8, "decode_s": 0.3981, "no_speech_skip": false, "commit": [], "drafts": []}
+{"seq": 5, "kind": "final", "wall": 1794496996.1574621, "stream_s": 185.6, "audio_end_s": 184.84, "decode_s": 0.3925, "no_speech_skip": false, "commit": [{"text": "أمم.", "start": 183.96, "end": 184.5, "prob": 0.5361328125}], "drafts": []}
