@@ -22,7 +22,7 @@ from docx import Document
 from docx.enum.table import WD_TABLE_ALIGNMENT
 from docx.enum.text import WD_ALIGN_PARAGRAPH
 from docx.opc.constants import RELATIONSHIP_TYPE as RT
-from docx.shared import Pt
+from docx.shared import Inches, Pt
 
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
@@ -39,6 +39,8 @@ LABEL = {"gulf_sada22": "Gulf (SADA)", "gulf_casablanca_uae": "Gulf (Casablanca 
 
 # Numbering continues from the submitted report (Tables 1-10, Figures 1-5).
 _table_no = [10]
+_figure_no = [5]
+FIGS = ROOT / "results" / "figures"
 REF: dict[str, int] = {}   # table numbers referred to across sections
 
 
@@ -210,6 +212,20 @@ def table(doc, caption: str, header: list[str], rows: list[list], note: str | No
 
 def next_table() -> int:
     return _table_no[0] + 1
+
+
+def figure(doc, name: str, caption: str) -> int | None:
+    """Insert results/figures/<name>.png (made by report/figures.py) with a numbered caption."""
+    path = FIGS / f"{name}.png"
+    if not path.exists():
+        return None
+    _figure_no[0] += 1
+    p = doc.add_paragraph(style="Normal")
+    p.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    p.add_run().add_picture(str(path), width=Inches(6.0))
+    cap = doc.add_paragraph(f"Figure {_figure_no[0]}. {caption}", style="Normal")
+    cap.alignment = WD_ALIGN_PARAGRAPH.CENTER
+    return _figure_no[0]
 
 
 # ------------------------------------------------------------------ section 4
@@ -701,9 +717,11 @@ def section9(doc):
               "Pooled CER after normalisation. CIs: utterance bootstrap; PR-03 verdicts use cluster intervals where "
               "available (FLEURS, Casablanca). Δ: paired cluster bootstrap; p: sign-flip test.")
     REF["offline"] = t
+    f_off = figure(doc, "offline_cer", "Offline CER by test set with 95% confidence intervals; the dashed line is the "
+                                     "15% target of PR-03.")
     if det:
         g, e, m = det["gulf_sada22"], det["egy_casablanca"], det["msa_fleurs"]
-        para(doc, f"Table {t} supports H1. On Saudi TV speech the dialect checkpoint cuts CER from "
+        para(doc, f"Table {t}" + (f" and Figure {f_off}" if f_off else "") + " support H1. On Saudi TV speech the dialect checkpoint cuts CER from "
                   f"{pc(g['stock']['estimate'])}% to {pc(g['dialect']['estimate'])}%, close to half. The gain on "
                   f"Egyptian speech is much smaller ({pc(e['stock']['estimate'])}% to {pc(e['dialect']['estimate'])}"
                   "%), though its interval still excludes zero. Adaptation has a price on MSA, where the checkpoint "
@@ -726,6 +744,8 @@ def section9(doc):
                 rows.append([label, LABEL[s], pc(v["cer"]), pc(v["rewrite_share"]), v["sessions"]])
     t_draft = table(doc, "Draft display on development sets: CER and rewritten words (%).",
                     ["Draft display", "Set", "CER %", "Rewritten %", "Sessions"], rows)
+    f_draft = figure(doc, "draft_rewrites", "Rewritten words by draft display on the Gulf and Egyptian development "
+                                         "sets; the dashed line is the 5% target of PR-04.")
     tun = jtable("cleaner_tuning.json")
     t_clean = None
     if tun:
@@ -748,7 +768,8 @@ def section9(doc):
     raw = rewrite_shares("stream-dev-h0", both)
     h06, stable = rewrite_shares("stream-dev-h06", both), rewrite_shares("stream-dev-stable", both)
     if raw and stable:
-        para(doc, f"Table {t_draft} shows why the draft display changed. On the Gulf and Egyptian development "
+        para(doc, f"Table {t_draft}" + (f" and Figure {f_draft}" if f_draft else "") + " show why the draft display changed."
+                  f" On the Gulf and Egyptian development "
                   f"sets, {span(raw, 0)} of displayed words were later rewritten when drafts were shown as decoded, far above the 5% of PR-04." +
              (f" Holding drafts back by 0.6 s only brought this to {span(h06, 0)}." if h06 else "") +
              f" Stable drafts brought it to {span(stable)} on both sets with no change in CER, so they went into "
@@ -780,7 +801,10 @@ def section9(doc):
                   ["Test set", "Sessions", "CER %", "Draft median s", "Draft p95 s", "Commit median s", "Rewritten %",
                    "Matched %"], stream_rows(fm), "Intervals: block bootstrap within sessions (95%). Public data, "
                                                   "used as a proxy for live-stream speech.")
-        para(doc, f"Table {t} gives the streaming results with the frozen configuration.")
+        f_lat = figure(doc, "latency_ecdf", "Cumulative share of reference words by draft latency on the test sets "
+                                         "(M4 Pro); the dashed lines mark the PR-01 limits.")
+        para(doc, f"Table {t} gives the streaming results with the frozen configuration" +
+             (f", and Figure {f_lat} shows the full distribution of draft latency." if f_lat else "."))
     else:
         para(doc, "Pending. The streaming run on the test sets with the frozen configuration had not finished at the time "
                   "of writing.")
