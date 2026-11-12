@@ -1,0 +1,58 @@
+# Changelog
+
+Every change goes through a pull request on
+[Albotiaa/lahja-live](https://github.com/Albotiaa/lahja-live). Commits are
+merged with merge commits (never squashed or rebased) so that the commit
+hashes recorded in `results/runs/*/run.json` stay valid. Problems found and
+fixed are logged in `docs/ISSUES.md`; changes to the evaluation design in
+`docs/EVAL_PROTOCOL.md` ("Changes after freezing").
+
+## Unreleased
+
+- [#16](https://github.com/Albotiaa/lahja-live/pull/16) Changelog, pull request template, protocol note on dev-set loops.
+
+## Phase 6: run queues and results tables ([#6](https://github.com/Albotiaa/lahja-live/pull/6))
+
+Tuning queue (development data only) and final-stage queue in protocol order;
+results-table builder with cluster and block-bootstrap intervals, paired
+deltas, pre-registered verdicts, and an inventory of every run.
+
+## Phase 5: evaluation protocol ([#5](https://github.com/Albotiaa/lahja-live/pull/5))
+
+Protocol frozen before any streaming test run, revised (C1 to C14) after a
+plan critic and a statistics critic: decision rules, block bootstrap within
+sessions, cluster and paired offline statistics, 3 h non-speech test half
+with exact Poisson intervals, split cleaner tuning, room-tone pauses,
+Deepgram language modes, run hashes, clean-tree and first-valid-run rules,
+text leakage check (no overlap), neutral drafter for own recordings.
+
+## Phase 4: critic gate fixes ([#4](https://github.com/Albotiaa/lahja-live/pull/4))
+
+Three independent reviews (silent failures, correctness, security). Commit
+policy no longer deletes repeated words; per-job retry and exposed engine
+failures; stream key out of URLs and logs; input limits; errors surfaced to
+the dashboard; strict run-integrity counters. ISSUES I-10 to I-15.
+
+## Phase 3: evaluation tooling ([#3](https://github.com/Albotiaa/lahja-live/pull/3))
+
+Streaming evaluation runner and sessions, forced alignment, non-speech set,
+phantom-caption test and cleaner tuning, capacity test, Deepgram client,
+correction page, recorder wrapper, tests.
+
+## Phase 2: dashboard redesign ([#2](https://github.com/Albotiaa/lahja-live/pull/2))
+
+Minimalist white-and-blue single screen; live 9:16 preview; one primary
+action; setup checklist that ticks itself when the overlay connects; Arabic
+and English.
+
+## Phase 1: live path ([#1](https://github.com/Albotiaa/lahja-live/pull/1))
+
+Server, decoding worker, cleaner and hub, overlay, first dashboard, replay
+harness, offline baseline scorer.
+
+## Phase 0: foundations (initial commit on `main`)
+
+MLX backend with a single-pass decoder (0.40 to 0.62 s per pass on the M4
+Pro), LocalAgreement-2, scoring normalisation, latency and stability
+metrics, public data preparation, checkpoint conversion with strict checks,
+vendored critic skills and agents.

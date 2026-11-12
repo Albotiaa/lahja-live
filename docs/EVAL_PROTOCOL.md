@@ -162,8 +162,10 @@ Before this protocol, systems 1 and 2 were run offline on all five test sets
 (`results/runs/*offline-stock*`, `*offline-dialect*`). They motivated the loop
 guard (repetition loops caused 17% of SADA and 12% of Egyptian character
 errors; docs/ISSUES.md I-06). Its threshold (more than 3 repeats) was fixed a
-priori, and loop frequency is also reported on the dev sets to show the
-motivation holds there.
+priori. On the dev sets (`results/runs/20261112-134424-offline-dialect-dev-a7b6fa80`)
+the motivation holds only partly: Egyptian dev has 3 looping utterances of
+303, causing 13% of its character errors, while the SADA dev sample (233
+utterances) and MSA dev have none.
 
 ## Descoped
 
