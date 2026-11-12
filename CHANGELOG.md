@@ -21,6 +21,7 @@ fixed are logged in `docs/ISSUES.md`; changes to the evaluation design in
 - [#26](https://github.com/Albotiaa/lahja-live/pull/26) Report results narrative for streaming, ablation and capacity; stable drafts and commits coincide.
 - [#27](https://github.com/Albotiaa/lahja-live/pull/27) Learning app (`learn/`): gamified, visual guide to how Lahja Live works, with quizzes, viva flashcards and a cheat sheet, built from the project's own code and results.
 - [#28](https://github.com/Albotiaa/lahja-live/pull/28) Streaming test results (stream-final, deadline subset): all sets valid; tables, latency figure and report text.
+- [#29](https://github.com/Albotiaa/lahja-live/pull/29) Deepgram run names (dev language checks, smoke test); progress panel needs a real key.
 
 ## Phase 6: run queues and results tables ([#6](https://github.com/Albotiaa/lahja-live/pull/6))
 

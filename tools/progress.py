@@ -57,7 +57,7 @@ MANUAL = [
 
 WAITING = [
     ("Deepgram API key (`.env`: `DEEPGRAM_API_KEY=...`) for the commercial comparison", "#9",
-     lambda: (ROOT / ".env").exists() and "DEEPGRAM_API_KEY=" in (ROOT / ".env").read_text()),
+     lambda: (ROOT / ".env").exists() and re.search(r"^DEEPGRAM_API_KEY=\S+", (ROOT / ".env").read_text(), re.M) is not None),
     ("Recorder installed (you approved it)", "#7", lambda: (ROOT / "data" / "tools" / "recorder.json").exists()),
     ("Contact creators from data/consent/candidates.md and tell me who agreed (MANUAL.md step 2)", "#8",
      lambda: (ROOT / "data" / "consent" / "creators.jsonl").exists()),
