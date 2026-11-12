@@ -1012,8 +1012,24 @@ def section9(doc):
              "never receives, so it was not eligible). " +
              (f"Lahja Live's CER point estimate is lower on {join(better)}" if better else "") +
              ("; " if better and worse else "") + (f"Deepgram's is lower on {join(worse)}" if worse else "") +
-             ", and the table gives the intervals to judge whether a difference is real. Deepgram shows interim results as soon as it has them and revises them freely, so its rewrite "
-             "share and draft latency describe a different trade-off from Lahja Live's stable drafts.")
+             ", and the table gives the intervals to judge whether a difference is real. " +
+             (lambda ds, fs: (
+                 "The two systems make opposite trade-offs. Deepgram shows its first guess sooner (median draft "
+                 f"latency {min(ds['d']):.2f} to {max(ds['d']):.2f} s against {min(fs['d']):.2f} to "
+                 f"{max(fs['d']):.2f} s) but rewrites {100 * min(ds['r']):.1f} to {100 * max(ds['r']):.1f}% of the "
+                 f"words it shows, against {100 * min(fs['r']):.1f} to {100 * max(fs['r']):.1f}% for Lahja Live, and "
+                 f"its words become final later (median commit latency {min(ds['c']):.2f} to {max(ds['c']):.2f} s "
+                 f"against {min(fs['c']):.2f} to {max(fs['c']):.2f} s). For a viewer reading two lines of captions "
+                 "on a phone, Lahja Live's text is slower to appear and then stays put; Deepgram's appears quickly "
+                 "and changes about one word in five. Deepgram's latency includes the network round trip from the "
+                 "test machine, which a hosted Lahja Live would also pay."
+             ) if ds["d"] and fs["d"] else "")(
+                 {"d": [v["draft_latency_s"]["median"] for v in (dm.get("sets") or {}).values() if v["draft_latency_s"]["median"]],
+                  "c": [v["commit_latency_s"]["median"] for v in (dm.get("sets") or {}).values() if v["commit_latency_s"]["median"]],
+                  "r": [v["rewrite_share"] for v in (dm.get("sets") or {}).values() if v.get("rewrite_share") is not None]},
+                 {"d": [v["draft_latency_s"]["median"] for k, v in (fm2.get("sets") or {}).items() if k in SETS and v["draft_latency_s"]["median"]],
+                  "c": [v["commit_latency_s"]["median"] for k, v in (fm2.get("sets") or {}).items() if k in SETS and v["commit_latency_s"]["median"]],
+                  "r": [v["rewrite_share"] for k, v in (fm2.get("sets") or {}).items() if k in SETS and v.get("rewrite_share") is not None]}))
     else:
         para(doc, "The code for the Deepgram Nova-3 comparison (system 4) is ready and uses the same sessions, "
                   "clock and scoring; its test run had not finished at the time of writing, so System 4 has no "

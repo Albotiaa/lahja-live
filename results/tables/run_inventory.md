@@ -15,7 +15,7 @@
 | 20261112-190731-deepgram-dev-ar-e1a6eb44 | 2026-11-12T19:07:31 | yes | yes | 2d14f06ba2 | no |
 | 20261112-191842-deepgram-dev-multi-b993a747 | 2026-11-12T19:18:42 | yes | yes | d5086f083f | no |
 | 20261112-192953-deepgram-dev-dialect-4eb1c257 | 2026-11-12T19:29:53 | yes | yes | d5086f083f | no |
-| 20261112-194105-deepgram-ar-f1b12cb4 | 2026-11-12T19:41:05 | no |  | d5086f083f | no |
+| 20261112-194105-deepgram-ar-f1b12cb4 | 2026-11-12T19:41:05 | yes | yes | d5086f083f | no |
 | 20261112-195305-capacity-2724cf6c | 2026-11-12T19:53:05 | yes | yes | d5086f083f | no |
 
 All evaluation runs, including invalid or aborted ones.
