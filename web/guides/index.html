@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lahja Live setup</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Noto+Sans+Arabic:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+  :root { --ink:#0b1226; --muted:#5b6478; --line:#e3e7f0; --brand:#2f6bff; --soft:#eaf0ff; --bg:#f4f6fb; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 16px/1.7 "Noto Sans Arabic", "Inter", system-ui, sans-serif; }
+  main { max-width: 760px; margin: 0 auto; padding: 32px 16px 64px; }
+  h1 { font-size: 26px; margin: 0 0 6px; }
+  h2 { font-size: 19px; margin: 28px 0 10px; }
+  .tabs { display: flex; gap: 6px; margin: 18px 0; }
+  .tabs button { border: 1px solid var(--line); background: #fff; border-radius: 9px; padding: 6px 14px; cursor: pointer; font: inherit; }
+  .tabs button.on { background: var(--soft); border-color: var(--brand); color: var(--brand); font-weight: 600; }
+  section.lang { display: none; } section.lang.on { display: block; }
+  section[lang="en"] { direction: ltr; font-family: "Inter", system-ui, sans-serif; }
+  ol { padding-inline-start: 1.4em; } li { margin: 6px 0; }
+  .note { background: #fff; border: 1px solid var(--line); border-inline-start: 4px solid var(--brand); border-radius: 10px; padding: 12px 14px; margin: 14px 0; }
+  code { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; direction: ltr; unicode-bidi: isolate; font-size: 14px; }
+  a { color: var(--brand); }
+</style>
+</head>
+<body>
+<main>
+  <div class="tabs"><button data-l="ar" class="on">العربية</button><button data-l="en">English</button></div>
+
+  <section class="lang on" lang="ar" dir="rtl">
+    <h1>إعداد لهجة لايف</h1>
+    <p>خمس دقائق تقريبًا. تحتاج رابط العرض من <a href="/dashboard">لوحة التحكم</a>.</p>
+
+    <h2>١. انسخ رابط العرض</h2>
+    <ol>
+      <li>افتح لوحة التحكم واضغط <b>نسخ الرابط</b>. الرابط ثابت، تلصقه مرة واحدة فقط.</li>
+      <li>اختر شكل الترجمة وموضعها. أي تغيير يظهر في البث خلال أقل من ثانية.</li>
+    </ol>
+
+    <h2>٢. TikTok LIVE Studio</h2>
+    <ol>
+      <li>في المشهد، اضغط <b>إضافة مصدر</b> ثم <b>رابط</b> (Link).</li>
+      <li>الصق الرابط واجعل المقاس <code>1080 × 1920</code>.</li>
+      <li>اسحب المصدر ليغطي الشاشة كلها وضعه فوق الكاميرا.</li>
+    </ol>
+    <div class="note">إذا ظهر مصدر الرابط بحجم صفر أو لم يظهر، فهذه مشكلة معروفة في LIVE Studio. استخدم OBS مع الكاميرا الافتراضية (الخطوة ٣) واختر <b>OBS Virtual Camera</b> ككاميرا في LIVE Studio.</div>
+
+    <h2>٣. OBS</h2>
+    <ol>
+      <li>في <b>المصادر</b> اضغط <b>+</b> ثم <b>متصفح</b> (Browser).</li>
+      <li>الصق الرابط، العرض <code>1080</code> والارتفاع <code>1920</code>.</li>
+      <li>ضعه فوق الكاميرا. الخلفية شفافة تلقائيًا.</li>
+      <li>للبث على تيك توك: <b>بدء الكاميرا الافتراضية</b> ثم اخترها في LIVE Studio، أو استخدم مفتاح البث إذا كان متاحًا لحسابك.</li>
+    </ol>
+
+    <h2>٤. شغّل الترجمة</h2>
+    <ol>
+      <li>في لوحة التحكم اختر الميكروفون وشغّل المفتاح. اسمح للمتصفح باستخدام الميكروفون.</li>
+      <li>تكلم وتأكد أن الترجمة تظهر في المعاينة وفي LIVE Studio أو OBS.</li>
+      <li>أضف اسمك وأسماء الألعاب في <b>الكلمات الخاصة</b> ليكتبها النظام صحيحة.</li>
+    </ol>
+    <div class="note">لإخفاء الترجمة فورًا أثناء البث، أطفئ المفتاح في لوحة التحكم. لا يُحفظ الصوت.</div>
+  </section>
+
+  <section class="lang" lang="en" dir="ltr">
+    <h1>Set up Lahja Live</h1>
+    <p>About five minutes. You need the overlay link from the <a href="/dashboard">dashboard</a>.</p>
+
+    <h2>1. Copy the overlay link</h2>
+    <ol>
+      <li>Open the dashboard and press <b>Copy link</b>. The link does not change, so you paste it once.</li>
+      <li>Pick a caption style and position. Changes reach the stream in under a second.</li>
+    </ol>
+
+    <h2>2. TikTok LIVE Studio</h2>
+    <ol>
+      <li>In your scene, choose <b>Add source</b>, then <b>Link</b>.</li>
+      <li>Paste the link and set the size to <code>1080 × 1920</code>.</li>
+      <li>Stretch the source over the whole canvas, above the camera.</li>
+    </ol>
+    <div class="note">If the link source shows at zero size or not at all, that is a known LIVE Studio fault. Use OBS with its virtual camera (step 3) and select <b>OBS Virtual Camera</b> as the camera in LIVE Studio.</div>
+
+    <h2>3. OBS</h2>
+    <ol>
+      <li>Under <b>Sources</b>, press <b>+</b> and choose <b>Browser</b>.</li>
+      <li>Paste the link; width <code>1080</code>, height <code>1920</code>.</li>
+      <li>Place it above the camera. The background is transparent.</li>
+      <li>To go live on TikTok: <b>Start Virtual Camera</b> and pick it in LIVE Studio, or use a stream key if your account has one.</li>
+    </ol>
+
+    <h2>4. Turn captions on</h2>
+    <ol>
+      <li>In the dashboard, choose your microphone and flip the switch. Allow microphone access.</li>
+      <li>Speak and check that captions appear in the preview and in LIVE Studio or OBS.</li>
+      <li>Add your name and game titles under <b>Vocabulary</b> so they are spelled right.</li>
+    </ol>
+    <div class="note">To take captions off screen instantly, flip the switch off. No audio is stored.</div>
+  </section>
+</main>
+<script>
+  document.querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
+    document.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
+    document.querySelectorAll("section.lang").forEach(s => s.classList.toggle("on", s.lang === b.dataset.l));
+    document.documentElement.lang = b.dataset.l;
+    document.documentElement.dir = b.dataset.l === "ar" ? "rtl" : "ltr";
+  });
+</script>
+</body>
+</html>

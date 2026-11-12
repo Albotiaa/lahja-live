@@ -101,7 +101,8 @@ class MLXBackend(Backend):
             out.append(Word(text, float(s), float(e), float(np.mean(token_probs[i:j]))))
         return out
 
-    def decode(self, audio: np.ndarray, prompt: str | None = None) -> DecodeResult:
+    def decode(self, audio: np.ndarray, prompt: str | None = None, align: bool = True) -> DecodeResult:
+        """`align=False` skips word timing (offline scoring needs text only)."""
         mx, A = self.mx, self.A
         t0 = time.perf_counter()
         audio = audio.astype(np.float32)
@@ -113,7 +114,7 @@ class MLXBackend(Backend):
             self.no_speech_threshold is not None and r.no_speech_prob > self.no_speech_threshold
             and self.logprob_threshold is not None and r.avg_logprob < self.logprob_threshold
         )
-        words = [] if skipped or not text_tokens else self._align(
+        words = [] if skipped or not text_tokens or not align else self._align(
             text_tokens, r.audio_features, len(audio) // HOP
         )
         return DecodeResult(
