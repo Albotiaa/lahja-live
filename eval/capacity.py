@@ -16,7 +16,7 @@ import asyncio
 import json
 
 from eval.replay import load_audio, replay, server
-from eval.runs import finish, new_run
+from eval.runs import finish, new_run, require_clean
 from eval.sessions import build_sessions
 from eval.stream_eval import pool, score_session
 from lahja import config as C
@@ -33,8 +33,10 @@ def main() -> None:
     ap.add_argument("--max-n", type=int, default=4)
     ap.add_argument("--minutes", type=float, default=3.0, help="length of each concurrent session")
     ap.add_argument("--set", action="append", default=[])
+    ap.add_argument("--allow-dirty", action="store_true", help="run from uncommitted code (not reportable)")
     a = ap.parse_args()
 
+    require_clean(a.allow_dirty)
     cfg = C.load(sets=a.set)
     run_dir = new_run("capacity", cfg, {"system": "lahja-streaming", "set": a.set_id, "max_n": a.max_n, "overrides": a.set})
     paths = build_sessions(a.set_id, a.minutes * a.max_n, session_min=a.minutes)

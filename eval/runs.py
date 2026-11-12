@@ -25,6 +25,28 @@ def git_state() -> dict:
     return {"commit": run("rev-parse", "HEAD"), "dirty": bool(run("status", "--porcelain", "--", "lahja", "eval", "configs"))}
 
 
+def file_hash(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()[:16] if path.exists() else "missing"
+
+
+def hashes(sets: list[str] | None = None) -> dict:
+    """Hashes that tie a result to the exact scoring code, config and data."""
+    out = {"for_scoring": file_hash(ROOT / "lahja" / "delivery" / "normalise.py"),
+           "metrics": file_hash(ROOT / "eval" / "metrics.py"),
+           "default_config": file_hash(ROOT / "configs" / "default.yaml")}
+    for s in sets or []:
+        out[f"manifest:{s}"] = file_hash(ROOT / "data" / "manifests" / f"{s}.jsonl")
+        out[f"align:{s}"] = file_hash(ROOT / "data" / "manifests" / f"{s}.align.jsonl")
+    return out
+
+
+def require_clean(allow_dirty: bool) -> None:
+    """Reported runs must come from committed code (protocol rule R3)."""
+    if git_state()["dirty"] and not allow_dirty:
+        raise SystemExit("working tree has uncommitted changes in lahja/, eval/ or configs/; commit first "
+                         "(or pass --allow-dirty for a run that will not be reported)")
+
+
 def new_run(name: str, cfg: dict, extra: dict | None = None) -> Path:
     stamp = time.strftime("%Y%m%d-%H%M%S")
     digest = hashlib.sha1(json.dumps(cfg, sort_keys=True, default=str).encode()).hexdigest()[:8]
@@ -33,7 +55,7 @@ def new_run(name: str, cfg: dict, extra: dict | None = None) -> Path:
     (run_dir / "config.yaml").write_text(yaml.safe_dump(cfg, allow_unicode=True, sort_keys=False))
     meta = {
         "run_id": run_dir.name, "name": name, "started": time.strftime("%Y-%m-%dT%H:%M:%S"),
-        "config_sha1": digest, "git": git_state(),
+        "config_sha1": digest, "git": git_state(), "hashes": hashes((extra or {}).get("sets")),
         "machine": {"platform": platform.platform(), "processor": platform.processor(), "python": platform.python_version()},
         **(extra or {}),
     }

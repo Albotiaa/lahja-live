@@ -83,6 +83,7 @@ class Timeline:
     committed_at: list[float] = field(default_factory=list)
     appeared: int = 0
     retracted: int = 0
+    churn: list = field(default_factory=list)   # (t, appeared, retracted) per update, for block attribution
 
     @property
     def rewrite_share(self) -> float:
@@ -115,6 +116,7 @@ def replay_timeline(updates: list[Update]) -> Timeline:
             matched += block.size
         tl.retracted += len(tail) - matched
         tl.appeared += len(new_tail_words) - matched
+        tl.churn.append((u.t, len(new_tail_words) - matched, len(tail) - matched))
         n_commit = len(u.commit)
         committed_words.extend(new_tail_words[:n_commit])
         committed_shown.extend(shown[:n_commit])
@@ -132,6 +134,7 @@ class LatencyResult:
     commit: list[float]
     matched: int
     ref_words: int
+    ref_idx: list[int] = field(default_factory=list)   # reference word index of each latency value
 
     def summary(self) -> dict:
         def stats(xs: list[float]) -> dict:
@@ -165,7 +168,7 @@ def word_latency(tl: Timeline, ref_words: list[str], ref_ends: list[float],
     ok = ref_ok if ref_ok is not None else [True] * len(ref_words)
     hyp_keys = [for_scoring(w) for w in tl.final]
     ref_keys = [for_scoring(w) for w in ref_words]
-    draft, commit = [], []
+    draft, commit, idx = [], [], []
     for op in Levenshtein.opcodes(ref_keys, hyp_keys):
         if op.tag not in ("equal", "replace"):
             continue
@@ -176,4 +179,5 @@ def word_latency(tl: Timeline, ref_words: list[str], ref_ends: list[float],
                 continue
             draft.append(tl.first_shown[h] - ref_ends[r])
             commit.append(tl.committed_at[h] - ref_ends[r])
-    return LatencyResult(draft, commit, len(draft), sum(ok))
+            idx.append(r)
+    return LatencyResult(draft, commit, len(draft), sum(ok), idx)

@@ -127,10 +127,61 @@ def room_tone(n_files: int, seconds: float, rng: np.random.Generator) -> list[tu
     return out
 
 
+def extend_test(minutes_per_kind: float) -> None:
+    """Grow the test half to `minutes_per_kind` per kind with sources that are
+    not in the tuning half (protocol change C5: 1 h cannot support PR-05)."""
+    out_dir = ROOT / "data" / "nonspeech"
+    man_test = ROOT / "data" / "manifests" / "nonspeech_test.jsonl"
+    tune = [json.loads(l) for l in (ROOT / "data" / "manifests" / "nonspeech_tune.jsonl").read_text().splitlines()]
+    test = [json.loads(l) for l in man_test.read_text().splitlines()]
+    banned = {r["source"] for r in tune}
+    have = {k: sum(r["duration"] for r in test if r["kind"] == k) for k in ("noise", "music", "roomtone")}
+    used = {r["source"] for r in test}
+    rng = np.random.default_rng(SEED + 1)
+    target = minutes_per_kind * 60
+    pools = {
+        "noise": [f for f in noise_files() if f[0] not in banned and f[0] not in used],
+        "music": [f for f in music_files(target * 1.6) if f[0] not in banned and f[0] not in used],
+        "roomtone": [(f"roomtone-x{i:02d}", a) for i, (_, a) in
+                     enumerate(room_tone(int(target / 300) + 2, 300.0, rng))],
+    }
+    added = 0
+    for kind, files in pools.items():
+        random.Random(SEED + 1).shuffle(files)
+        for name, audio in files:
+            if have[kind] >= target:
+                break
+            for j, clip in enumerate(_clips(audio)):
+                if have[kind] >= target:
+                    break
+                peak = np.abs(clip).max()
+                if kind != "roomtone" and peak > 0:
+                    clip = clip / peak * 10 ** (rng.uniform(-12, -3) / 20)
+                cid = f"ns-{kind}-{name}-{j:02d}"
+                path = out_dir / f"{cid}.wav"
+                sf.write(path, clip, SR, subtype="PCM_16")
+                dur = len(clip) / SR
+                test.append({"id": cid, "kind": kind, "source": name, "split": "test",
+                             "audio": str(path.relative_to(ROOT)), "duration": round(dur, 3),
+                             "licence": {"noise": "Public domain (Freesound via MUSAN)",
+                                         "music": "CC licences per MUSAN music/LICENSE", "roomtone": "Synthetic"}[kind]})
+                have[kind] += dur
+                added += 1
+    assert not ({r["source"] for r in test} & banned), "a tuning source leaked into the test half"
+    with open(man_test, "w", encoding="utf-8") as f:
+        for r in test:
+            f.write(json.dumps(r) + "\n")
+    print(f"nonspeech_test: +{added} clips -> " + str({k: round(v / 60, 1) for k, v in have.items()}) + " min")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--minutes-per-kind", type=float, default=40.0)
+    ap.add_argument("--extend-test", type=float, default=None, help="grow the test half to this many minutes per kind")
     a = ap.parse_args()
+    if a.extend_test:
+        extend_test(a.extend_test)
+        return
     target = a.minutes_per_kind * 60
     rng = np.random.default_rng(SEED)
 

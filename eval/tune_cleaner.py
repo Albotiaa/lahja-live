@@ -8,7 +8,8 @@ re-applied here with any threshold and block-list without decoding again.
 1. Mine the Arabic block-list: phrases the engine committed on non-speech
    audio, normalised; those seen at least `--min-count` times are proposed.
 2. Sweep the word-probability threshold tau: for each value, phantom captions
-   per hour on the tuning half and the share of real words removed on the dev
+   per hour on the *other* part of the tuning half (mining uses even sessions,
+   choosing uses odd sessions) and the share of real words removed on the dev
    speech.
 3. Recommend the smallest tau that meets PR-05 (at most 1 phantom caption per
    hour) on the tuning half, or the best available if none does.
@@ -102,10 +103,14 @@ def main() -> None:
     sp_meta = json.loads((a.speech_run / "run.json").read_text())
     if any(not s.endswith("_dev") for s in sp_meta.get("sets", [])):
         raise SystemExit("speech run must use *_dev sets only")
-    hours = json.loads((a.phantom_run / "metrics.json").read_text())["hours"]
-    ph, sp = raw_updates(a.phantom_run), raw_updates(a.speech_run)
-
-    mined = mine(ph, a.min_count)
+    ph_all, sp = raw_updates(a.phantom_run), raw_updates(a.speech_run)
+    # Split the tuning half: mine phrases on one part, choose the threshold on the
+    # other, so the chosen setting is not checked on the data it was fitted to.
+    mine_part, choose_part = ph_all[0::2], ph_all[1::2]
+    sess = json.loads((a.phantom_run / "metrics.json").read_text())["sessions"]
+    hours = sum(s["content_s"] for s in sess[1::2]) / 3600
+    ph = choose_part
+    mined = mine(mine_part, a.min_count)
     base_cfg = copy.deepcopy(C.load())
     tmp_bl = C.ROOT / "results" / "tables" / "_mined_blocklist.txt"
     tmp_bl.parent.mkdir(parents=True, exist_ok=True)

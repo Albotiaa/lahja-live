@@ -21,9 +21,19 @@ state them plainly. Each entry says what is limited, why, and what it affects.
 - **Possible test-set leakage.** The dialect checkpoint
   (`oddadmix/whisper-large-v3-turbo-arabic-dialectal-v2`) was trained on
   `oddadmix/lahgtna-v3-small`, whose card names no sources or licence; the
-  author's v1 notes admit train/test leakage. Overlap with the public test
-  sets cannot be excluded, so dialect-checkpoint scores on public sets are an
-  upper bound. Only the own recordings made after July 2026 are known clean.
+  author's v1 notes admit train/test leakage. A text check found no exact or
+  near (CER < 0.1) match between any test reference and the 54,600 training
+  transcripts (nearest matches at normalised distance 0.55 to 0.63;
+  `data/manifests/leakage.json`), but the same audio transcribed differently
+  would not be detected, so this is a lower bound. Only own recordings made
+  after July 2026 are known clean.
+- **Proxy data.** All verdicts from public sets are proxies: the report
+  defines its targets on recorded TikTok LIVE streams.
+- **Statistical independence.** SADA and Mixat have no speaker or episode
+  ids, so their intervals treat utterances that share a speaker as
+  independent and understate uncertainty. Streaming intervals cover sampling
+  of utterances within the sessions of one run; run-to-run variation is
+  shown separately by replays.
 - **Domain.** Public sets are TV (SADA), varied recorded speech (Casablanca),
   read Wikipedia sentences (FLEURS, MSA) and podcasts (Mixat), not live
   streams.
