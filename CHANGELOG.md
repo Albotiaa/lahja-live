@@ -18,6 +18,7 @@ fixed are logged in `docs/ISSUES.md`; changes to the evaluation design in
 - [#23](https://github.com/Albotiaa/lahja-live/pull/23) Report Sections 4-10 rewritten after the humanizer and lint checks; template subsections; references [71]-[78]; I-17 logged.
 - [#24](https://github.com/Albotiaa/lahja-live/pull/24) Report figures 6-8, pinned report tooling (matplotlib, python-docx), progress plan for the deadline runs.
 - [#25](https://github.com/Albotiaa/lahja-live/pull/25) Report fact-check (I-19): overstatements corrected, evaluation caveats disclosed in LIMITATIONS.md.
+- [#26](https://github.com/Albotiaa/lahja-live/pull/26) Report results narrative for streaming, ablation and capacity; stable drafts and commits coincide.
 
 ## Phase 6: run queues and results tables ([#6](https://github.com/Albotiaa/lahja-live/pull/6))
 
