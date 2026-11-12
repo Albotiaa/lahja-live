@@ -14,7 +14,8 @@ and installed in its own virtualenv under data/tools/, because yt-dlp cannot
 record TikTok LIVE (docs/ISSUES.md I-01).
 
     python -m tools.record_live setup        # clone + install the recorder once
-    python -m tools.record_live run          # poll the consented handles, record when live
+    python -m tools.record_live watch        # poll the consented handles, record when live (streamlink)
+    python -m tools.record_live run          # same with tiktok-live-recorder (fallback)
     python -m tools.record_live ingest       # convert new recordings to 16 kHz mono WAV
 """
 from __future__ import annotations
@@ -66,11 +67,42 @@ def setup() -> None:
         subprocess.run([str(VENV / "bin" / "pip"), "install", "-q", "-r", str(req)], check=True)
     elif (SRC / "pyproject.toml").exists():   # newer versions ship a pyproject only
         subprocess.run([str(VENV / "bin" / "pip"), "install", "-q", str(SRC)], check=True)
+    _ipv4_patch()
     (TOOLS / "recorder.json").write_text(json.dumps({"repo": REPO, "commit": commit, "set_up": time.strftime("%Y-%m-%d")}, indent=1))
     print(f"recorder ready at {SRC.relative_to(ROOT)} @ {commit[:12]}")
 
 
-def run(interval_min: int) -> None:
+IPV4_PATCH = """# Written by tools/record_live.py (docs/ISSUES.md I-18).
+# curl_cffi tries IPv6 first; on this network IPv6 connections hang, so the
+# recorder's HTTPS calls timed out. Force IPv4 for every curl_cffi session.
+try:
+    from curl_cffi import CurlOpt
+    import curl_cffi.requests as _r
+
+    def _wrap(cls):
+        orig = cls.__init__
+
+        def __init__(self, *a, **kw):
+            opts = dict(kw.pop("curl_options", None) or {})
+            opts.setdefault(CurlOpt.IPRESOLVE, 1)   # CURL_IPRESOLVE_V4
+            orig(self, *a, curl_options=opts, **kw)
+
+        cls.__init__ = __init__
+
+    _wrap(_r.Session)
+    if hasattr(_r, "AsyncSession"):
+        _wrap(_r.AsyncSession)
+except Exception:
+    pass
+"""
+
+
+def _ipv4_patch() -> None:
+    site = next((VENV / "lib").glob("python3*/site-packages"))
+    (site / "sitecustomize.py").write_text(IPV4_PATCH)
+
+
+def run(interval_min: int, duration_s: int) -> None:
     handles = [r["handle"] for r in consented()]
     main_py = next((p for p in [SRC / "src" / "main.py", SRC / "main.py"] if p.exists()), None)
     if main_py is None:
@@ -78,8 +110,68 @@ def run(interval_min: int) -> None:
     RAW.mkdir(parents=True, exist_ok=True)
     cmd = [str(VENV / "bin" / "python"), str(main_py), "-user", ",".join(handles), "-mode", "automatic",
            "-automatic_interval", str(interval_min), "-output", str(RAW), "-no-update-check"]
+    if duration_s:
+        cmd += ["-duration", str(duration_s)]   # cap each recording (enough speech, bounded disk use)
     print(f"watching {len(handles)} consented creator(s); recordings -> {RAW.relative_to(ROOT)}")
     subprocess.run(cmd, cwd=main_py.parent, check=False)
+
+
+STREAMLINK = VENV / "bin" / "streamlink"
+
+
+def _is_live(handle: str) -> bool:
+    url = f"https://www.tiktok.com/@{handle}/live"
+    r = subprocess.run([str(STREAMLINK), "--http-timeout", "20", "--json", url], capture_output=True, text=True, timeout=90)
+    try:
+        return "streams" in json.loads(r.stdout or "{}")
+    except ValueError:
+        return False
+
+
+def watch(interval_min: int, duration_s: int) -> None:
+    """Primary recorder (docs/ISSUES.md I-18): streamlink's TikTok plugin, which
+    talks to TikTok directly. tiktok-live-recorder depends on third-party
+    signing services that refuse connections from this machine.
+
+    Every `interval_min` minutes each consented creator not already being
+    recorded is checked; a live one is recorded (lowest quality: only the audio
+    is used) until the stream ends or `duration_s` passes."""
+    if not STREAMLINK.exists():
+        sys.exit("streamlink missing: data/tools/recorder-venv/bin/pip install streamlink")
+    RAW.mkdir(parents=True, exist_ok=True)
+    active: dict[str, tuple[subprocess.Popen, float, Path]] = {}
+    log = lambda m: print(f"[{time.strftime('%Y-%m-%d %H:%M:%S')}] {m}", flush=True)
+    log(f"watching {len(consented())} consented creator(s) every {interval_min} min; cap {duration_s} s per recording")
+    while True:
+        handles = [r["handle"] for r in consented()]   # re-read: creators can be added or removed
+        for h, (proc, t0, out) in list(active.items()):
+            if proc.poll() is not None or time.time() - t0 > duration_s or h not in handles:
+                if proc.poll() is None:
+                    proc.terminate()
+                    try:
+                        proc.wait(timeout=20)
+                    except subprocess.TimeoutExpired:
+                        proc.kill()
+                size = out.stat().st_size / 1e6 if out.exists() else 0
+                log(f"stopped @{h} after {int(time.time() - t0)} s, {size:.1f} MB -> {out.name}")
+                del active[h]
+        for h in handles:
+            if h in active:
+                continue
+            try:
+                live = _is_live(h)
+            except subprocess.TimeoutExpired:
+                log(f"@{h}: live check timed out")
+                continue
+            if live:
+                out = RAW / f"{h}-{time.strftime('%Y%m%d-%H%M%S')}.ts"
+                proc = subprocess.Popen([str(STREAMLINK), "--http-timeout", "20", "-o", str(out),
+                                         f"https://www.tiktok.com/@{h}/live", "audio_only,worst"],
+                                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                active[h] = (proc, time.time(), out)
+                log(f"@{h} is live: recording -> {out.name}")
+        log(f"checked {len(handles)}; recording now: {', '.join('@' + h for h in active) or 'none'}")
+        time.sleep(interval_min * 60)
 
 
 def ingest() -> None:
@@ -114,10 +206,13 @@ def ingest() -> None:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("cmd", choices=["setup", "run", "ingest"])
+    ap.add_argument("cmd", choices=["setup", "watch", "run", "ingest"],
+                    help="watch: streamlink recorder (primary); run: tiktok-live-recorder (fallback)")
     ap.add_argument("--interval", type=int, default=5, help="minutes between live checks")
+    ap.add_argument("--duration", type=int, default=2700, help="maximum seconds per recording (0 = no cap)")
     a = ap.parse_args()
-    {"setup": setup, "run": lambda: run(a.interval), "ingest": ingest}[a.cmd]()
+    {"setup": setup, "watch": lambda: watch(a.interval, a.duration), "run": lambda: run(a.interval, a.duration),
+     "ingest": ingest}[a.cmd]()
 
 
 if __name__ == "__main__":

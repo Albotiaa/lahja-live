@@ -150,6 +150,8 @@ def build() -> str:
         lines.append(f"- {state} {label} ({ref})")
     lines.append("")
 
+    lines += recordings_section()
+
     off = [r for r in rs if r["name"] in ("offline-dialect", "offline-stock") and r["finished"]]
     if off:
         lines += ["## Offline baseline CER (%)", "", "| Test set | Stock | Dialect |", "|---|---|---|"]
@@ -168,6 +170,40 @@ def build() -> str:
     lines += ["", "Details: `results/runs/`, tables: `results/tables/`, issues: `docs/ISSUES.md`, "
               "protocol: `docs/EVAL_PROTOCOL.md`, GitHub: https://github.com/Albotiaa/lahja-live", ""]
     return "\n".join(lines)
+
+
+def recordings_section() -> list[str]:
+    """Own TikTok LIVE recordings: recorder state, files and minutes per creator."""
+    raw = ROOT / "data" / "recordings" / "raw"
+    consent = ROOT / "data" / "consent" / "creators.jsonl"
+    if not consent.exists():
+        return []
+    creators = [json.loads(l) for l in consent.read_text(encoding="utf-8").splitlines() if l.strip()]
+    running = any("tools.record_live" in p for p in running_processes())
+    log = ROOT / "results" / "recorder.log"
+    last = log.read_text(errors="ignore").strip().splitlines()[-1] if log.exists() and log.stat().st_size else ""
+    files = [f for f in raw.rglob("*") if f.is_file() and f.suffix.lower() in {".mp4", ".flv", ".ts", ".m4a"}] if raw.exists() else []
+    size_gb = sum(f.stat().st_size for f in files) / 1e9
+    wav_man = ROOT / "data" / "manifests" / "own_recordings_raw.jsonl"
+    mins: dict[str, float] = {}
+    if wav_man.exists():
+        for l in wav_man.read_text(encoding="utf-8").splitlines():
+            r = json.loads(l)
+            mins[r["dialect"] or "?"] = mins.get(r["dialect"] or "?", 0) + r["duration"] / 60
+    out = ["## Own TikTok LIVE recordings", "",
+           f"- Recorder: {'running, watching ' + str(len(creators)) + ' consented creators' if running else 'NOT running'}",
+           f"- Last recorder message: `{last[:140]}`" if last else "- Last recorder message: none",
+           f"- Raw recordings: {len(files)} file(s), {size_gb:.2f} GB"]
+    by_creator: dict[str, int] = {}
+    for f in files:
+        h = next((c["handle"] for c in creators if c["handle"].lower() in f.name.lower()), "?")
+        by_creator[h] = by_creator.get(h, 0) + 1
+    if by_creator:
+        out.append("- Files per creator: " + ", ".join(f"@{h}: {n}" for h, n in sorted(by_creator.items())))
+    out.append("- Converted to 16 kHz: " + (", ".join(f"{k} {v:.0f} min" for k, v in mins.items()) if mins else "none yet")
+               + " (target: 30 min of speech per variety)")
+    out.append("")
+    return out
 
 
 def pc(x) -> str:
