@@ -142,6 +142,7 @@ def watch(interval_min: int, duration_s: int) -> None:
         sys.exit("streamlink missing: data/tools/recorder-venv/bin/pip install streamlink")
     RAW.mkdir(parents=True, exist_ok=True)
     active: dict[str, tuple[subprocess.Popen, float, Path]] = {}
+    last_size: dict[str, int] = {}   # file size at the previous check, to detect stalls
     cap_file = RAW.parent / "capped.json"   # survives restarts of the watcher
     capped: set[str] = set(json.loads(cap_file.read_text())) if cap_file.exists() else set()
     save_capped = lambda: cap_file.write_text(json.dumps(sorted(capped)))
@@ -150,9 +151,17 @@ def watch(interval_min: int, duration_s: int) -> None:
     while True:
         handles = [r["handle"] for r in consented()]   # re-read: creators can be added or removed
         for h, (proc, t0, out) in list(active.items()):
-            if proc.poll() is not None or time.time() - t0 > duration_s or h not in handles:
+            # A stream that stopped growing since the last check has stalled (seen after
+            # the Mac slept mid-recording, I-22): stop it without capping, so a creator
+            # still live is picked up again on the next check.
+            size_now = out.stat().st_size if out.exists() else 0
+            stalled = proc.poll() is None and time.time() - t0 > 60 and size_now <= last_size.get(h, -1)
+            last_size[h] = size_now
+            if stalled:
+                log(f"@{h}: no new data since the last check (stalled)")
+            if proc.poll() is not None or stalled or time.time() - t0 > duration_s or h not in handles:
                 if proc.poll() is None:
-                    if time.time() - t0 > duration_s:
+                    if time.time() - t0 > duration_s and not stalled:
                         capped.add(h)
                         save_capped()
                     proc.terminate()
@@ -163,6 +172,7 @@ def watch(interval_min: int, duration_s: int) -> None:
                 size = out.stat().st_size / 1e6 if out.exists() else 0
                 log(f"stopped @{h} after {int(time.time() - t0)} s, {size:.1f} MB -> {out.name}")
                 del active[h]
+                last_size.pop(h, None)
         for h in handles:
             if h in active:
                 continue
