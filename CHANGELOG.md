@@ -28,6 +28,7 @@ fixed are logged in `docs/ISSUES.md`; changes to the evaluation design in
 - [#33](https://github.com/Albotiaa/lahja-live/pull/33) Second report fact-check; cleaner drops bare punctuation (I-20); streaming-cost table matching fixed (I-21); protocol C18.
 - [#34](https://github.com/Albotiaa/lahja-live/pull/34) Deepgram Nova-3 comparison on the test sessions; final report build for the deadline.
 - [#35](https://github.com/Albotiaa/lahja-live/pull/35) Recorder stops stalled recordings; watcher kept awake with caffeinate (I-22).
+- [#36](https://github.com/Albotiaa/lahja-live/pull/36) Final deliverables: Colab notebook with Gradio demo and Hugging Face Space app (`demo/`), report Sections 11-13, 4-page final report, submission checklist.
 
 ## Phase 6: run queues and results tables ([#6](https://github.com/Albotiaa/lahja-live/pull/6))
 
