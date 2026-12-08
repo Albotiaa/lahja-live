@@ -109,6 +109,32 @@ def decode_text(audio, which="dialect"):
     return " ".join(w.text for w in decode_words(audio, which))
 
 
+N_PER_SET = int(os.environ.get("LAHJA_N", 20))
+SETS = {  # name: (dataset repo, config, transcript column)
+    "Gulf (SADA)":        ("MohamedRashad/SADA22", "default", "cleaned_text"),
+    "Egyptian (Casablanca)": ("UBC-NLP/Casablanca", "Egypt", "transcription"),
+    "Gulf (Casablanca UAE)": ("UBC-NLP/Casablanca", "UAE", "transcription"),
+}
+
+def load_audio(cell) -> np.ndarray:
+    # decode the stored bytes ourselves: robust across datasets versions
+    y, _ = librosa.load(io.BytesIO(cell["bytes"]), sr=SR, mono=True)
+    return y
+
+def sample_set(repo, config, column, n):
+    ds = load_dataset(repo, config, split="test", streaming=True).cast_column("audio", Audio(decode=False))
+    rows = []
+    for row in ds:
+        ref = (row.get(column) or "").strip()
+        if not ref:
+            continue
+        y = load_audio(row["audio"])
+        if 1.0 <= len(y) / SR <= 20.0:
+            rows.append((y, ref))
+        if len(rows) == n:
+            break
+    return rows
+
 from difflib import SequenceMatcher
 
 OVERLAP_WINDOW_S, MAX_OVERLAP = 0.3, 5
@@ -160,80 +186,374 @@ def stable(drafts, prev_keys):
         shown.append(w)
     return shown, keys
 
-def stream(audio, step_s=1.0, max_buffer_s=15.0, which="dialect", on_update=None):
-    # Replay `audio` as if it arrived live. Returns the committed words and a log of every pass.
-    policy, offset, log = LocalAgreement(), 0.0, []
-    buf_start, prev_keys = 0, []
-    for t in np.arange(step_s, len(audio) / SR + step_s, step_s):
-        now = min(t, len(audio) / SR)
-        buf = audio[buf_start:int(now * SR)]
+class LiveSession:
+    # One live stream. Audio arrives in chunks; every chunk triggers one decoding pass.
+    # The replay below and the microphone in the demo (Section 8) both use this class.
+    def __init__(self, which="dialect", max_buffer_s=15.0):
+        self.which, self.max_buffer_s = which, max_buffer_s
+        self.policy, self.prev_keys = LocalAgreement(), []
+        self.buf, self.buf_start, self.received = np.zeros(0, np.float32), 0, 0  # in samples
+        self.offset, self.log, self.chunks = 0.0, [], []
+        self.tail, self.n_committed = [], 0      # for counting rewrites (PR-04)
+        self.appeared = self.retracted = 0
+        self.delays = []                         # seconds from the end of a word to its first display
+
+    @property
+    def now(self):                               # seconds of audio received so far
+        return self.received / SR
+
+    def push(self, chunk):
+        chunk = chunk.astype(np.float32)
+        self.chunks.append(chunk)
+        self.buf = np.concatenate([self.buf, chunk])
+        self.received += len(chunk)
         t0 = time.time()
-        hyp = decode_words(buf, which, offset)
-        newly, drafts = policy.update(hyp)
-        drafts, prev_keys = stable(drafts, prev_keys)
-        log.append({"audio_s": round(now, 1), "decode_s": round(time.time() - t0, 2),
-                    "committed": " ".join(w.text for w in policy.committed),
-                    "drafts": " ".join(w.text for w in drafts)})
-        if on_update:
-            on_update(policy.committed, drafts, now)
-        if len(buf) / SR > max_buffer_s:
-            if not policy.committed or policy.committed[-1].end <= offset:
-                policy.flush(hyp)   # nothing agreed for a long time: commit what we have
+        hyp = decode_words(self.buf, self.which, self.offset)
+        newly, drafts = self.policy.update(hyp)
+        drafts, self.prev_keys = stable(drafts, self.prev_keys)
+        committed = list(self.policy.committed)
+        self._track(committed, drafts, time.time() - t0)
+        self.log.append({"audio_s": round(self.now, 1), "decode_s": round(time.time() - t0, 2),
+                         "committed": " ".join(w.text for w in committed),
+                         "drafts": " ".join(w.text for w in drafts)})
+        if len(self.buf) / SR > self.max_buffer_s:
+            if not self.policy.committed or self.policy.committed[-1].end <= self.offset:
+                self.policy.flush(hyp)   # nothing agreed for a long time: commit what we have
             # cut the buffer at the end of the last committed word
-            offset = max(offset, policy.committed[-1].end if policy.committed else now)
-            buf_start = int(offset * SR)
-            policy.previous, prev_keys = None, []
-    final = decode_words(audio[buf_start:], which, offset)
-    policy.flush(final)
+            self.offset = max(self.offset, self.policy.committed[-1].end if self.policy.committed else self.now)
+            cut = int(self.offset * SR)
+            self.buf, self.buf_start = self.buf[cut - self.buf_start:], cut
+            self.policy.previous, self.prev_keys = None, []
+        return committed, drafts
+
+    def finish(self):
+        # the stream ended: decode what is left once and commit all of it
+        t0 = time.time()
+        self.policy.flush(decode_words(self.buf, self.which, self.offset))
+        self._track(list(self.policy.committed), [], time.time() - t0)
+        return list(self.policy.committed)
+
+    def _track(self, committed, drafts, decode_s):
+        # align the previous draft tail with what is on screen now; unmatched old words were rewritten
+        words = committed[self.n_committed:] + list(drafts)
+        new = [for_scoring(w.text) for w in words]
+        sm = SequenceMatcher(a=self.tail, b=new, autojunk=False)
+        kept = {b.b + i for b in sm.get_matching_blocks() for i in range(b.size)}
+        self.retracted += len(self.tail) - len(kept)
+        self.appeared += len(new) - len(kept)
+        self.delays += [max(0.0, self.now - w.end) + decode_s for j, w in enumerate(words) if j not in kept]
+        self.tail, self.n_committed = [for_scoring(w.text) for w in drafts], len(committed)
+
+    def stats(self):
+        d = sorted(self.delays)
+        return {"delay": d[len(d) // 2] if d else None, "committed": len(self.policy.committed),
+                "rewrites": 100 * self.retracted / max(1, self.appeared)}
+
+    def audio(self):
+        return np.concatenate(self.chunks) if self.chunks else np.zeros(0, np.float32)
+
+def replay(audio, step_s=1.0, on_update=None, session=None):
+    # Feed `audio` to a session in step_s chunks, as if it arrived live.
+    s = session or LiveSession()
+    step = int(step_s * SR)
+    for i in range(0, len(audio), step):
+        committed, drafts = s.push(audio[i:i + step])
+        if on_update:
+            on_update(committed, drafts, s.now)
+    s.finish()
     if on_update:
-        on_update(policy.committed, [], len(audio) / SR)
-    return policy.committed, log
+        on_update(list(s.policy.committed), [], s.now)
+    return s
+
+def stream(audio, step_s=1.0):
+    # Returns the committed words and a log of every pass.
+    s = replay(audio, step_s)
+    return s.policy.committed, s.log
 
 
+import html
+from urllib.parse import quote
 import gradio as gr
 
-def overlay_html(committed, drafts, now):
-    tail = committed[-14:]  # the overlay shows the most recent words on two lines
-    c = " ".join(w.text for w in tail)
-    d = " ".join(w.text for w in drafts)
-    return f'''<div dir="rtl" style="background:#0b0b0b;border-radius:14px;padding:18px 22px;min-height:96px;
-        font:600 26px/1.5 'Noto Naskh Arabic',Tahoma,sans-serif;color:#fff">
-        <span>{c}</span> <span style="opacity:.6">{d}</span></div>
-        <div style="color:#6b7280;font:13px sans-serif;margin-top:6px">audio time {now:.1f} s</div>'''
+# Our own icons: 24-unit grid, 1.75 stroke, round ends, drawn in the current text colour.
+def icon(paths, fill="none"):
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="{fill}" stroke="currentColor" stroke-width="1.75" '
+            f'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">{paths}</svg>')
+
+ICONS = {
+    "mic": icon('<path d="M12 14.5a3 3 0 0 0 3-3V6a3 3 0 0 0-6 0v5.5a3 3 0 0 0 3 3Z"/><path d="M18 11.5a6 6 0 0 1-12 0M12 17.5V21"/>'),
+    "wave": icon('<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 10v4"/>'),
+    "upload": icon('<path d="M12 15V4M8 8l4-4 4 4"/><path d="M5 15v3a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-3"/>'),
+}
+LOGO = ('<svg viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#2563EB"/>'
+        '<path d="M9 13.5h14" stroke="#fff" stroke-width="2.6" stroke-linecap="round"/>'
+        '<path d="M9 19.5h9" stroke="#fff" stroke-opacity=".6" stroke-width="2.6" stroke-linecap="round"/></svg>')
+
+def mask(name):  # an icon as a CSS mask, so CSS can draw it in any colour
+    return f'url("data:image/svg+xml,{quote(ICONS[name].replace("currentColor", "black"))}")'
+
+INK, MUTED, FAINT, LINE, WASH = "#0A0F1F", "#667085", "#98A2B3", "#EAECF0", "#F2F4F7"
+BLUE, BLUE_INK, BLUE_WASH, NAVY = "#2563EB", "#1D4ED8", "#EFF4FF", "#0B1530"
+
+THEME = gr.themes.Base(
+    primary_hue=gr.themes.Color(c50="#EFF4FF", c100="#DBE6FE", c200="#BFD3FE", c300="#93B4FD", c400="#6090FA",
+                                c500="#3B76F6", c600="#2563EB", c700="#1D4ED8", c800="#1E40AF", c900="#1E3A8A",
+                                c950="#172554"),
+    neutral_hue="slate",
+    font=[gr.themes.GoogleFont("Inter"), gr.themes.GoogleFont("IBM Plex Sans Arabic"), "system-ui", "sans-serif"],
+).set(body_background_fill="#FFFFFF", body_text_color=INK, block_shadow="none", block_border_width="0px",
+      block_background_fill="transparent", block_padding="0px", layout_gap="16px")
+
+FONTS = ('<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>'
+         '<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+Arabic:wght@600;700&display=swap" rel="stylesheet">')
+FORCE_LIGHT = """() => {  // the page is designed for light mode only
+  const u = new URL(window.location);
+  if (u.searchParams.get('__theme') !== 'light') { u.searchParams.set('__theme', 'light'); window.location.replace(u); }
+}"""
+
+CSS = f"""
+/* Gradio paints every text node inside gr.HTML with .prose *, so colours below carry !important */
+/* Gradio scopes rules inside @media under .contain, so page-level sizes use clamp() here instead */
+.gradio-container {{ max-width: 880px !important; margin: 0 auto !important;
+  padding: clamp(24px, 5vw, 40px) clamp(16px, 4vw, 24px) 32px !important; }}
+.gradio-container .main {{ padding: 0 !important; }}
+footer {{ display: none !important; }}
+.html-container {{ padding: 0 !important; }}
+.gradio-container .main > .wrap, .gradio-container main.contain {{ width: 100% !important; }}
+.ll-pane .styler, .ll-pane {{ background: transparent !important; border: 0 !important; box-shadow: none !important; }}
+.ll-pane {{ gap: 12px !important; }}
+
+.ll-head {{ display: flex; align-items: center; gap: 12px; margin-bottom: 8px; }}
+.ll-head svg {{ width: 32px; height: 32px; flex: none; }}
+.ll-head h1 {{ margin: 0 !important; font: 600 18px/1.2 Inter, sans-serif !important; color: {INK} !important; }}
+.ll-head p {{ margin: 2px 0 0 !important; font-size: 14px !important; color: {MUTED} !important; }}
+
+.ll-frame {{ position: relative; aspect-ratio: 16 / 9; border-radius: 16px; background: {NAVY}; overflow: hidden;
+  box-shadow: 0 16px 32px -24px rgba(11, 21, 48, 0.45); }}
+.ll-top {{ position: absolute; top: 16px; inset-inline: 16px; display: flex; align-items: center; gap: 12px;
+  font: 500 12px/1 Inter, sans-serif; font-variant-numeric: tabular-nums; }}
+.ll-top, .ll-top span {{ color: rgba(255, 255, 255, 0.64) !important; }}
+.ll-live {{ display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08); font-weight: 600; }}
+.ll-live i {{ width: 6px; height: 6px; border-radius: 50%; background: rgba(255, 255, 255, 0.4); }}
+.ll-top .ll-live.on {{ background: {BLUE}; color: #fff !important; }}
+.ll-live.on i {{ background: #fff; }}
+.ll-src {{ margin-inline-start: auto; }}
+.ll-band {{ position: absolute; inset-inline: 8%; bottom: 10%; font-size: clamp(17px, 3vw, 28px);
+  max-height: 3.3em; overflow: hidden; display: flex; flex-direction: column; justify-content: flex-end;
+  -webkit-mask-image: linear-gradient(transparent 0, #000 0.5em); mask-image: linear-gradient(transparent 0, #000 0.5em); }}
+.ll-cap {{ margin: 0 !important; font: 700 1em/1.6 "Noto Sans Arabic", "IBM Plex Sans Arabic", sans-serif !important;
+  text-align: center; color: #fff !important; }}
+.ll-cap .ll-draft {{ color: rgba(255, 255, 255, 0.6) !important; }}
+.ll-frame.idle .ll-cap {{ color: rgba(255, 255, 255, 0.5) !important; }}
+.ll-frame.idle .ll-cap .ll-draft {{ color: rgba(255, 255, 255, 0.3) !important; }}
+
+.ll-figs {{ display: grid; grid-template-columns: repeat(3, 1fr); margin-top: 12px; border: 1px solid {LINE}; border-radius: 12px; }}
+.ll-figs > div {{ padding: 16px 20px; }}
+.ll-figs > div + div {{ border-inline-start: 1px solid {LINE}; }}
+.ll-figs b {{ display: block; font: 500 28px/1 Inter, sans-serif !important; color: {INK} !important; font-variant-numeric: tabular-nums; }}
+.ll-figs span {{ display: block; margin-top: 8px; font-size: 14px; color: {INK} !important; }}
+.ll-figs small {{ display: block; margin-top: 2px; font-size: 12px; color: {MUTED} !important; }}
+
+.seg {{ display: flex !important; justify-content: center; margin-top: 12px !important; background: none !important; }}
+.seg > .wrap:not(.default) {{ display: inline-flex !important; gap: 4px !important; padding: 4px; border-radius: 12px; background: {WASH}; }}
+.seg label {{ display: inline-flex !important; align-items: center; gap: 8px; margin: 0 !important; padding: 8px 16px !important;
+  border: 0 !important; border-radius: 8px !important; background: transparent !important; box-shadow: none !important;
+  color: {MUTED} !important; font-weight: 500; cursor: pointer;
+  transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms cubic-bezier(0.22, 1, 0.36, 1); }}
+.seg label span {{ color: inherit !important; }}
+/* the radio stays in the page (not display: none) so the keyboard can reach it */
+.seg label input {{ position: absolute !important; opacity: 0 !important; width: 1px !important; height: 1px !important; margin: 0 !important; }}
+.seg label:has(input:focus-visible) {{ outline: 2px solid {BLUE}; outline-offset: 2px; }}
+.seg label::before {{ content: ""; width: 16px; height: 16px; flex: none; background: currentColor;
+  -webkit-mask: var(--i) center / contain no-repeat; mask: var(--i) center / contain no-repeat; }}
+.seg label:nth-of-type(1) {{ --i: {mask("mic")}; }}
+.seg label:nth-of-type(2) {{ --i: {mask("wave")}; }}
+.seg label:nth-of-type(3) {{ --i: {mask("upload")}; }}
+.seg label:hover {{ color: {INK} !important; }}
+.seg label.selected {{ background: #fff !important; color: {INK} !important; box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08) !important; }}
+
+.ll-hint {{ margin: 0 !important; text-align: center; font-size: 13px !important; color: {MUTED} !important; }}
+.ll-chips {{ justify-content: center; gap: 8px !important; flex-wrap: wrap; }}
+.ll-chips button, button.chip {{ flex: 0 0 auto !important; min-width: 0 !important; height: 40px; padding: 0 16px !important;
+  border-radius: 10px !important; border: 1px solid {LINE} !important; background: #fff !important; color: {INK} !important;
+  font-weight: 500 !important; box-shadow: none !important;
+  transition: color 150ms cubic-bezier(0.22, 1, 0.36, 1), background-color 150ms cubic-bezier(0.22, 1, 0.36, 1), border-color 150ms cubic-bezier(0.22, 1, 0.36, 1); }}
+.ll-chips button:hover, button.chip:hover {{ border-color: {BLUE} !important; color: {BLUE_INK} !important; background: {BLUE_WASH} !important; }}
+.ll-chips button:active, button.chip:active {{ transform: scale(0.98); }}
+.ll-mic, .ll-drop {{ max-width: 520px; width: 100%; margin: 0 auto !important; border: 1px solid {LINE} !important;
+  border-radius: 12px !important; background: #fff !important; }}
+.ll-drop {{ border-style: dashed !important; }}
+.ll-mic .record-button {{ background: {BLUE} !important; color: #fff !important; border: 0 !important; border-radius: 10px !important; }}
+.ll-mic .stop-button, .ll-mic .stop-button-paused {{ border-radius: 10px !important; }}
+.ll-mic .icon-button-wrapper {{ display: none !important; }}
+.ll-mic select {{ color: {MUTED} !important; border: 0 !important; background: transparent !important; }}
+
+.ll-compare {{ margin-top: 8px !important; border: 1px solid {LINE} !important; border-radius: 12px !important; padding: 4px 16px !important; background: #fff !important; }}
+.ll-compare .label-wrap span {{ font-weight: 500; color: {INK} !important; }}
+.ll-cmp {{ display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; }}
+.ll-cmp > div {{ border: 1px solid {LINE}; border-radius: 12px; padding: 16px; }}
+.ll-cmp h3 {{ margin: 0 0 8px !important; display: flex; justify-content: space-between; font: 500 13px Inter, sans-serif !important; color: {MUTED} !important; }}
+.ll-cmp h3 b {{ color: {INK} !important; font-weight: 500; font-variant-numeric: tabular-nums; }}
+.ll-cmp p, .ll-ref p {{ margin: 0 !important; font: 600 17px/1.7 "Noto Sans Arabic", sans-serif !important; color: {INK} !important; }}
+.ll-cmp .ours {{ border-color: {BLUE}; background: {BLUE_WASH}; }}
+.ll-ref {{ margin-top: 12px; font-size: 13px; color: {MUTED} !important; }}
+.ll-note {{ margin: 8px 0 !important; font-size: 13px !important; color: {MUTED} !important; }}
+
+.ll-foot {{ margin: 16px 0 0 !important; text-align: center; font-size: 12px !important; color: {MUTED} !important; }}
+
+@media (max-width: 640px) {{
+  .ll-cmp {{ grid-template-columns: 1fr; }}
+  .ll-figs > div {{ padding: 12px; }}
+  .ll-figs b {{ font-size: 20px !important; }}
+  .ll-figs span {{ font-size: 12px; }}
+  .ll-figs small {{ display: none; }}
+  .seg > .wrap:not(.default) {{ flex-wrap: nowrap !important; }}
+  .seg label {{ padding: 8px 10px !important; font-size: 14px; }}
+}}
+"""
+
+HEADER = f"""<div class="ll-head">{LOGO}<div><h1>Lahja Live</h1>
+<p>Real-time Arabic dialect captions for live streams</p></div></div>"""
+FOOTER = """<p class="ll-foot">Whisper large-v3-turbo fine-tuned on Arabic dialects · LocalAgreement-2 commit rule ·
+AIN4312, Bahçeşehir University</p>"""
+
+def clock(seconds):
+    return f"{int(seconds) // 60}:{int(seconds) % 60:02d}"
+
+def stage_html(committed=(), drafts=(), now=0.0, stats=None, source="", live=False):
+    # the caption stage (a stand-in for the stream) and the three live figures under it
+    c = html.escape(" ".join(w.text for w in list(committed)[-40:]))
+    d = html.escape(" ".join(w.text for w in drafts))
+    idle = not (c or d or live)
+    if idle:   # nothing played yet: a dimmed example of what the captions look like
+        c, d, source = "يا هلا والله بالشباب، اليوم عندنا", "تحدي جديد", "Example"
+    body = f'<div class="ll-band"><p class="ll-cap" dir="rtl" lang="ar">{c} <span class="ll-draft">{d}</span></p></div>'
+    s = stats or {}
+    delay = f'{s["delay"]:.1f} s' if s.get("delay") is not None else "–"
+    rewrites = f'{s["rewrites"]:.1f}%' if s else "–"
+    figs = [(delay, "Caption delay", "median, word end to screen"),
+            (str(s.get("committed", 0)) if s else "–", "Words committed", "never change on screen"),
+            (rewrites, "Rewritten", "words that changed, target ≤ 5%")]
+    cells = "".join(f"<div><b>{v}</b><span>{k}</span><small>{n}</small></div>" for v, k, n in figs)
+    return f"""<div class="ll-frame{' idle' if idle else ''}" aria-label="Caption preview">
+<div class="ll-top"><span class="ll-live{' on' if live else ''}"><i></i>LIVE</span><span>{clock(now)}</span>
+<span class="ll-src">{html.escape(source)}</span></div>{body}</div>
+<div class="ll-figs">{cells}</div>"""
 
 import queue, threading
 
-def caption(path, live_pace):
+# one demo clip per test set: the longest of the utterances loaded in Section 5
+if "samples" not in globals():   # the Hugging Face Space skips Section 5
+    samples = {name: sample_set(*spec, 8) for name, spec in SETS.items()}
+DEMO_CLIPS = {label: max(samples[name], key=lambda u: len(u[0])) for label, name in
+              [("Saudi", "Gulf (SADA)"), ("Emirati", "Gulf (Casablanca UAE)"), ("Egyptian", "Egyptian (Casablanca)")]}
+
+def play(y, ref, source):
+    # Replay a clip as a live stream. The stream runs in a background thread and hands every pass
+    # to the page through a queue; the page never shows a word before its audio has "arrived".
+    s, updates = LiveSession(), queue.Queue()
+    def on_update(committed, drafts, now):
+        updates.put((list(committed), list(drafts), now, s.stats()))
+    def worker():
+        try:
+            replay(y, on_update=on_update, session=s)
+        finally:
+            updates.put(None)
+    threading.Thread(target=worker, daemon=True).start()
+    start, last = time.time(), ([], [], 0.0, None)
+    yield stage_html(source=source, live=True), (y, ref)
+    while (item := updates.get()) is not None:
+        time.sleep(max(0.0, item[2] - (time.time() - start)))
+        last = item
+        yield stage_html(*item, source=source, live=True), (y, ref)
+    yield stage_html(last[0], [], last[2], last[3], source=source), (y, ref)
+
+def play_sample(label):
+    def run():
+        y, ref = DEMO_CLIPS[label]
+        yield from play(y, ref, f"{label} sample")
+    return run
+
+def play_upload(path):
     if path is None:
-        yield overlay_html([], [], 0), ""
+        yield stage_html(), None
         return
     y, _ = librosa.load(path, sr=SR, mono=True)
-    y = y[: 90 * SR]  # demo limit: 90 s
-    updates = queue.Queue()
-    # the stream runs in a background thread and hands every pass to the page through a queue
-    def on_update(committed, drafts, now):
-        updates.put((list(committed), list(drafts), now))
-    def worker():
-        words, _ = stream(y, on_update=on_update)
-        updates.put(None)
-    threading.Thread(target=worker, daemon=True).start()
-    start, last = time.time(), ([], [], 0.0)
-    while (item := updates.get()) is not None:
-        committed, drafts, now = item
-        if live_pace:  # never show a word before its audio has "arrived"
-            time.sleep(max(0.0, now - (time.time() - start)))
-        last = item
-        yield overlay_html(committed, drafts, now), ""
-    yield overlay_html(*last), " ".join(w.text for w in last[0])
+    yield from play(y[: 90 * SR], None, "Your clip")   # demo limit: 90 s
+
+def to_16k(chunk):
+    sr, y = chunk
+    scale = np.iinfo(y.dtype).max if np.issubdtype(y.dtype, np.integer) else 1.0
+    y = y.astype(np.float32) / scale
+    if y.ndim > 1:
+        y = y.mean(axis=1)   # stereo to mono
+    return librosa.resample(y, orig_sr=sr, target_sr=SR) if sr != SR else y
+
+def mic_start():
+    return stage_html(source="Microphone", live=True), LiveSession(), None
+
+def mic_chunk(chunk, s):
+    # every chunk the browser sends (about 1 s of audio) is one decoding pass
+    if chunk is None or s is None:
+        return gr.skip(), s
+    committed, drafts = s.push(to_16k(chunk))
+    return stage_html(committed, drafts, s.now, s.stats(), "Microphone", live=True), s
+
+def mic_stop(s):
+    if s is None or s.now == 0:
+        return stage_html(), None
+    committed = s.finish()
+    return stage_html(committed, [], s.now, s.stats(), "Microphone"), (s.audio(), None)
+
+def compare(clip):
+    # decode the current clip once with each model, side by side
+    if clip is None or len(clip[0]) == 0:
+        return '<p class="ll-note">Play a sample, upload a clip or record first.</p>'
+    y, ref = clip
+    if "stock" not in models:
+        models["stock"] = load(STOCK)   # loaded on first use (the Space starts with the dialect model only)
+    cards = []
+    for title, which, cls in [("Stock Whisper", "stock", ""), ("Lahja Live model", "dialect", "ours")]:
+        text = decode_text(y, which)
+        cer = f"<b>CER {100 * pooled_cer([ref], [text]):.0f}%</b>" if ref else ""
+        cards.append(f'<div class="{cls}"><h3>{title}{cer}</h3><p dir="rtl" lang="ar">{html.escape(text) or "–"}</p></div>')
+    reference = f'<div class="ll-ref">Reference transcript<p dir="rtl" lang="ar">{html.escape(ref)}</p></div>' if ref else ""
+    return f'<div class="ll-cmp">{"".join(cards)}</div>{reference}'
+
+def show(mode):
+    return [gr.update(visible=mode == m) for m in ("Microphone", "Sample", "Upload")]
 
 with gr.Blocks(title="Lahja Live") as app:
-    gr.Markdown("# Lahja Live\nReal-time Arabic dialect captions (Gulf, Egyptian, MSA).")
-    with gr.Row():
-        audio = gr.Audio(sources=["upload", "microphone"], type="filepath", label="Arabic speech")
-        pace = gr.Checkbox(value=True, label="Replay at live speed")
-    btn = gr.Button("Caption it", variant="primary")
-    out = gr.HTML(overlay_html([], [], 0))
-    final = gr.Textbox(label="Final transcript (committed words)", rtl=True)
-    btn.click(caption, [audio, pace], [out, final])
+    clip, session = gr.State(None), gr.State(None)
+    gr.HTML(HEADER)
+    stage = gr.HTML(stage_html())
+    mode = gr.Radio(["Microphone", "Sample", "Upload"], value="Microphone", show_label=False,
+                    container=False, elem_classes="seg")
+    with gr.Group(elem_classes="ll-pane") as mic_pane:
+        mic = gr.Audio(sources=["microphone"], type="numpy", streaming=True, show_label=False, elem_classes="ll-mic")
+        gr.HTML('<p class="ll-hint">Record and speak Arabic. Captions follow about a second behind.</p>')
+    with gr.Group(visible=False, elem_classes="ll-pane") as sample_pane:
+        with gr.Row(elem_classes="ll-chips"):
+            chips = {label: gr.Button(label) for label in DEMO_CLIPS}
+        gr.HTML('<p class="ll-hint">Clips from the public test sets in Section 5, played at live speed.</p>')
+    with gr.Group(visible=False, elem_classes="ll-pane") as upload_pane:
+        upload = gr.Audio(sources=["upload"], type="filepath", show_label=False, elem_classes="ll-drop")
+        gr.HTML('<p class="ll-hint">WAV or MP3 with Arabic speech, up to 90 seconds.</p>')
+    with gr.Accordion("Compare with stock Whisper", open=False, elem_classes="ll-compare"):
+        run_compare = gr.Button("Decode this clip with both models", elem_classes="chip")
+        compared = gr.HTML()
+    gr.HTML(FOOTER)
 
-app.queue().launch()
+    mode.change(show, mode, [mic_pane, sample_pane, upload_pane])
+    for label, button in chips.items():
+        button.click(play_sample(label), None, [stage, clip], show_progress="hidden")
+    upload.upload(play_upload, upload, [stage, clip], show_progress="hidden")
+    mic.start_recording(mic_start, None, [stage, session, clip])
+    mic.stream(mic_chunk, [mic, session], [stage, session], stream_every=1.0, time_limit=120,
+               show_progress="hidden", concurrency_limit=1)
+    mic.stop_recording(mic_stop, session, [stage, clip])
+    run_compare.click(compare, clip, compared)
+
+LAUNCH = dict(theme=THEME, css=CSS, js=FORCE_LIGHT, head=FONTS)
+app.queue().launch(**LAUNCH)

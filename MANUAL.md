@@ -13,12 +13,29 @@ The course grades the final project as live demo 15% + notebook/code 15% +
 | Live demo | last cell of the notebook prints a `gradio.live` share link | Run the notebook shortly before the demo (the link lives 72 h at most, and only while the notebook runs) |
 | Hugging Face Space (optional, "deployed") | `demo/space/` | `hf auth login` once, then `hf repo create lahja-live --repo-type space --space_sdk gradio` and `hf upload <you>/lahja-live demo/space . --repo-type space`; free CPU is slow, a T4 Space runs at live speed |
 
-Demo script (10 min): explain the problem (30 s), show the overlay-style
-Gradio demo on a Gulf clip (2 min), show the stock-vs-dialect table and the
-"اشتركوا في القناة" hallucination of the stock model on SADA (2 min), explain
-LocalAgreement-2 with the pass-by-pass table (3 min), close with the full
-results and what failed (2 min). The instructor may ask you to explain any
-cell: each one is short and commented for that reason.
+Demo script (10 min):
+
+1. The problem (30 s): muted viewers miss everything a streamer says, and
+   generic captions fail on dialect.
+2. Live microphone (2 min): open the share link, choose Microphone, press
+   Record and speak Gulf Arabic. Point at the white committed words, the
+   faded drafts, and the three figures under the stage (caption delay,
+   committed words, rewritten share).
+3. A sample (1 min): Sample > Saudi plays a SADA test clip at live speed.
+4. Stock vs dialect (2 min): open "Compare with stock Whisper" and decode
+   the clip with both models; then scroll the notebook to the Section 5
+   output, where the stock model writes "اشتركوا في القناة" (subscribe to
+   the channel) on a SADA clip.
+5. LocalAgreement-2 (3 min): the pass-by-pass table in Section 6.
+6. Results and what failed (2 min): Sections 7 and 9.
+
+If Colab gives no GPU on the day, play the backup GIF in your slides. The
+instructor may ask you to explain any cell: each one is short and commented
+for that reason.
+
+Submission: `make submission` writes `dist/Lahja_Live_submission.zip`
+(tracked source plus both reports, no audio, models or `.env`). Add the
+executed notebook downloaded from Colab (File > Download > .ipynb) to it.
 
 Step-by-step instructions for everything only you can do. Do them in any
 order, whenever you have time; each one unlocks one part of the project.
