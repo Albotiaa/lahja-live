@@ -586,7 +586,7 @@ def section6(doc):
     para(doc, "This report trains no model. It uses the dialect checkpoint as published and leaves a LoRA "
               "fine-tune to future work; the configuration effort went into the streaming layer instead. Table "
               f"{next_table()} lists the final configuration" +
-         (", frozen in configs/final.yaml and committed before the test runs." if final else
+         (", frozen in configs/final.yaml and committed before the streaming test runs." if final else
           "; it had not yet been frozen at the time of writing."))
     table(doc, "Final streaming configuration (configs/final.yaml).", ["Setting", "Value", "Chosen on"], [
         ["Decoding interval", "0.5 s", "Report design"],
@@ -742,7 +742,7 @@ def section8(doc):
               "verdicts on the L4.")
     h2(doc, "8.7. Tuning protocol")
     para(doc, "All settings come from development data, and the configuration was frozen and committed before "
-              "the test runs. docs/EVAL_PROTOCOL.md logs protocol changes C1 to C17 with their reasons, including "
+              "the streaming test runs (the offline baselines had already seen the test sets; Section 4.6). docs/EVAL_PROTOCOL.md logs protocol changes C1 to C17 with their reasons, including "
               "the shortened test runs made for this report's deadline (C17).")
 
 
@@ -1272,8 +1272,8 @@ def section11(doc):
     fm = metrics("stream-final")
     h1(doc, "11. INTEGRATION AND EVALUATION")
     h2(doc, "11.1. Integration")
-    para(doc, "The two sub-systems meet at one interface, the word event of Section 3: stream id, word id, text, "
-              "state (draft or committed), start and end time and probability. Sub-system 1 (gateway, Silero VAD, "
+    para(doc, "The two sub-systems meet at one interface, an update message sent after each decoding pass. It "
+              "holds the committed and the draft words, each with its text, start and end time and probability. Sub-system 1 (gateway, Silero VAD, "
               "stream manager, decoding worker and LocalAgreement-2 policy) produces word events; Sub-system 2 "
               "(cleaner, hub and overlay) consumes them. Both run in one FastAPI service with an audio WebSocket "
               "for the dashboard, a caption WebSocket per overlay and an overlay page served at a per-stream link.")
@@ -1287,8 +1287,8 @@ def section11(doc):
               "reached an open overlay in 19 and 23 ms (PR-07).")
     para(doc, "For the course demonstration the core pipeline is also packaged as a self-contained Google Colab "
               "notebook (demo/Lahja_Live_Colab.ipynb). It loads both recognisers on a T4 GPU through Hugging "
-              "Face transformers, runs a small accuracy check on public test splits, replays an utterance through "
-              "the same LocalAgreement-2 rule and loop guard, and serves a Gradio app with a share link in which "
+              "Face transformers, runs a small accuracy check on public test splits, replays utterances through "
+              "a re-implementation of the same LocalAgreement-2 rule and loop guard, and serves a Gradio app with a share link in which "
               "drafts and committed words appear right to left as on the overlay. The notebook is a "
               "demonstration; the measured results all come from the MLX pipeline on the Mac.")
     h2(doc, "11.2. Evaluation")
@@ -1303,12 +1303,15 @@ def section11(doc):
     para(doc, "Judged against the requirements of Section 1.2.2 (Table "
               f"{REF.get('accept', 'in Section 10.3')}), the integrated system meets the rewrite target (PR-04) on "
               "every test set and the style-change target (PR-07). It meets the accuracy target (PR-03) only on "
-              + (join(met) if met else "MSA") + "; the dialect sets stay near 20% CER. The median draft latency on "
-              "the Mac is close to the 1.5 s target, but the 95th percentile misses 2.5 s on the Gulf and Egyptian "
-              "sets, and the non-speech test produced six phantom captions in one hour (PR-05 not met). Capacity "
+              + (join(met) if met else "MSA") + ", is inconclusive on code-switching (13.8%, interval 9.4 to 18.3%), and "
+              "the Gulf and Egyptian sets stay near 20% CER. The median draft latency target on the Mac is met on MSA "
+              "and code-switching, inconclusive on both Gulf sets and not met on Egyptian, and the 95th percentile misses 2.5 s on the Gulf and Egyptian "
+              "sets, and the first hour of the non-speech set produced six phantom captions (PR-05 not met; two of them a lone "
+              "full stop that the cleaner has dropped since this run). Capacity "
               "on the target L4 GPU (PR-06) was not measured, and every latency figure is a Mac figure.")
-    para(doc, "Against the commercial reference, Lahja Live is about as accurate as Deepgram Nova-3 on the Gulf and "
-              "code-switching sets, less accurate on Egyptian, and more accurate on MSA" +
+    para(doc, "Against the commercial reference, Lahja Live's CER is within one point of Deepgram Nova-3 on the Gulf and "
+              "code-switching sets (no paired test was run); Deepgram's estimate is lower on Egyptian, and Lahja Live's is "
+              "clearly lower on MSA" +
               (" (Section 9.3)" if dg else "") + ". Deepgram shows its first draft sooner (median 0.86 to 1.04 s) "
               "but rewrites 18 to 26% of its draft words, against at most about 1% for Lahja Live, and its "
               "committed words arrive later (median 2.4 to 3.0 s). For a viewer this is a trade between captions "
@@ -1352,7 +1355,7 @@ def section12(doc):
               "metrics, and the raw material they came from (hypotheses, caption events, engine logs). Tables are "
               "rebuilt from these directories by one command (make tables), which picks the first valid run of "
               "each name, so no number in Sections 9 and 10 is typed by hand. Every change went through a pull "
-              "request merged with a merge commit, so the commit recorded in each run stays valid, and "
+              "request merged with a merge commit, so the commit recorded in each run stays valid (except offline-stock, which ran from a dirty tree), and "
               "CHANGELOG.md lists the pull requests.")
 
 
@@ -1365,13 +1368,13 @@ def section13(doc):
               "test sets at real-time speed through the same path a streamer would use.")
     para(doc, "The dialect checkpoint was the largest single improvement: it cut the Gulf (SADA) error rate from "
               "41.5% to 22.3% CER and lowered it on every dialect set, while MSA stayed near 3%. Streaming cost "
-              "little accuracy, and the LocalAgreement-2 policy with stable drafts kept rewritten words near 1%, "
-              "far below the 5% target and far below the 18 to 26% of Deepgram Nova-3, which the system matches "
-              "on Gulf and code-switching audio. The loop guard removed runaway repetitions that had caused a "
-              "large share of the dialect errors.")
+              "between -0.9 and +4.0 CER points (most on code-switched speech), and the LocalAgreement-2 policy with stable drafts kept rewritten words near 1%, "
+              "far below the 5% target and far below the 18 to 26% of Deepgram Nova-3, whose CER is within one point "
+              "of the system's on Gulf and code-switching audio. The loop guard removed runaway repetitions, which caused "
+              "12 to 17% of character errors on SADA and Egyptian in offline decoding.")
     para(doc, "Three targets were not met. Dialect CER stays near 20% against a 15% target; the 95th-percentile "
-              "draft latency on the laptop exceeds 2.5 s on Gulf and Egyptian audio; and instrumental music still "
-              "produced six phantom captions per hour. The L4 capacity target was not measured. The most useful "
+              "draft latency on the laptop exceeds 2.5 s on Gulf and Egyptian audio; and the non-speech test "
+              "still produced six phantom captions in one hour (three on music, three on noise). The L4 capacity target was not measured. The most useful "
               "next steps are therefore a larger and documented dialect training set (or LoRA fine-tuning on "
               "transcribed TikTok LIVE audio from the consented creators), measurement on the L4, a music "
               "detector in front of the recogniser, and transcription of the recordings already collected so the "

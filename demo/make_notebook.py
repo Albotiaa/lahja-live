@@ -460,10 +460,10 @@ md("""
 
 * **Worked:** the dialect fine-tune roughly halves the Gulf error rate of the stock model (SADA 41.5% → 22.3%)
   and keeps MSA near 3%. LocalAgreement-2 keeps rewrites near 1%, far below the 5% target, and the streamed
-  text is about as accurate as decoding each utterance whole.
+  text costs at most 4 CER points against decoding each utterance whole.
 * **Did not work:** the 15% CER target holds only for MSA; Gulf and Egyptian stay around 20%. The p95 draft
   latency (2.4–3.6 s on the laptop) misses the 2.5 s target on Gulf and Egyptian, and the non-speech test still
-  produced 6 phantom captions in an hour (target ≤ 2).
+  produced 6 phantom captions in an hour (target ≤ 1).
 * **Why:** dialect data is scarce, so the model still misspells or swaps dialect words (most errors are
   substitutions, not dropped words); and each pass re-decodes the whole buffer on a laptop GPU, so a slow pass
   delays every word behind it. A server GPU and a larger dialect training set are the next steps.

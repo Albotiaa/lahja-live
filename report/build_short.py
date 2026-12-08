@@ -117,10 +117,10 @@ def main() -> None:
             "Lahja Live captions a live stream in Gulf, Egyptian and Modern Standard Arabic (MSA) and delivers the "
             "captions as one overlay link that a streamer adds to TikTok LIVE Studio or OBS. The recogniser is Whisper "
             "large-v3-turbo fine-tuned on Arabic dialects, wrapped in a streaming layer (voice activity detection, a "
-            "LocalAgreement-2 word commit rule and a repetition-loop guard) and a caption cleaner. Replayed at real-"
-            "time speed through the full system on five public test sets, the dialect model cut the Gulf character "
-            "error rate (CER) from 41.5% to 22.3%, rewrote at most about 1% of displayed words, and matched the "
-            "commercial Deepgram Nova-3 on Gulf and code-switched speech. Dialect CER (about 20%), tail latency on a "
+            "LocalAgreement-2 word commit rule and a repetition-loop guard) and a caption cleaner. Offline, the dialect model cut the Gulf "
+            "(SADA) character error rate (CER) from 41.5% to 22.3%. Replayed at real-time speed through the full "
+            "system it reached 21.6%, rewrote at most about 1% of displayed words, and came within one CER point of "
+            "the commercial Deepgram Nova-3 on Gulf and code-switched speech. Dialect CER (about 20%), tail latency on a "
             "laptop GPU and phantom captions on music remain above their targets.")
 
     d.add_heading("1. Problem and requirements", level=1)
@@ -130,7 +130,7 @@ def main() -> None:
             "Arabic TikTok LIVE. And on silence, music or game audio these models invent text (\"phantom captions\"). "
             "The project report (October 2026) fixed measurable targets: median draft latency ≤ 1.5 s and 95th "
             "percentile ≤ 2.5 s (PR-01), CER ≤ 15% per variety (PR-03), at most 5% of displayed words rewritten "
-            "(PR-04), at most 2 phantom captions per hour of non-speech audio (PR-05), at least four concurrent "
+            "(PR-04), at most one phantom caption per hour of non-speech audio (PR-05), at least four concurrent "
             "streams on one NVIDIA L4 (PR-06) and style changes visible within 1 s (PR-07).")
 
     d.add_heading("2. System", level=1)
@@ -145,17 +145,17 @@ def main() -> None:
             "bidi-isolated) and pushes word events to the overlay, which renders at most two right-to-left lines "
             "with drafts at 60% opacity in the safe band of a 9:16 phone screen. The dialect checkpoint is "
             "oddadmix/whisper-large-v3-turbo-arabic-dialectal-v2; the stock large-v3-turbo is the baseline. The "
-            "project ran no fine-tuning: the plan's trigger (CER above 25% on the dialect sets) was never reached.")
+            "project ran no fine-tuning: the plan's trigger (dialect-checkpoint CER above 25% on the dialect sets) was never reached.")
 
     d.add_heading("3. Data and evaluation method", level=1)
-    para(d, "Five public test sets, about one hour each, were sampled with a fixed seed: SADA (Saudi TV, Gulf), "
+    para(d, "Five public test sets, about one hour each (Mixat 30 minutes), were sampled with a fixed seed: SADA (Saudi TV, Gulf), "
             "Casablanca UAE (Gulf), Casablanca Egypt (Egyptian), FLEURS Arabic (read MSA) and Mixat (Emirati-English "
-            "code-switching), plus three hours of non-speech audio (MUSAN noise and music, room tone) for PR-05. "
-            "All tuning used the development splits, and the configuration was frozen and committed before the "
-            "first test run. Reference word end times come from forced alignment (MMS), so latency is measured as the "
+            "code-switching), plus a three-hour non-speech set (MUSAN noise and music, room tone) for PR-05. Settings were "
+            "chosen on development splits and frozen before the first streaming test run; the offline baselines had "
+            "already been run on the test sets and motivated the loop guard. Reference word end times come from forced alignment (MMS), so latency is measured as the "
             "time from the end of a spoken word to its first display on the overlay socket. The harness replays "
             "audio at 1x speed through the same WebSocket as the dashboard, so the numbers describe the integrated "
-            "system. Confidence intervals use a block bootstrap within sessions; verdicts follow a rule registered "
+            "system. Streaming confidence intervals use a block bootstrap within sessions; verdicts follow a rule registered "
             "in advance (met, not met or inconclusive from the 95% interval). The four systems compared are stock "
             "Whisper offline, the dialect model offline, Lahja Live streaming, and Deepgram Nova-3 streaming on the "
             "same audio.")
@@ -173,7 +173,8 @@ def main() -> None:
                      f"{100 * dg['estimate']:.1f}" if dg else "-"])
     table(d, "Table 1. CER (%) per test set; streaming with 95% block-bootstrap interval.",
           ["Test set", "Stock offline", "Dialect offline", "Lahja Live streaming", "Deepgram Nova-3"], rows,
-          "Streaming and Deepgram scored on the same 10-minute session per set; offline systems on the full hour.")
+          "Streaming and Deepgram scored on the same first 10 minutes of speech per set (4-5 three-minute sessions); "
+          "offline systems on the whole set.")
     rows = []
     for s in B.SETS:
         v = (fm.get("sets") or {}).get(s) or {}
@@ -197,17 +198,20 @@ def main() -> None:
     para(d, "Accuracy. The dialect model lowered CER on every dialect set, most on SADA (41.5% → 22.3%), with "
             "Holm-adjusted paired tests significant on all five sets; on MSA it is slightly worse (2.9% → 3.5%). "
             "Streaming changed CER by -0.9 to +4.0 points against offline decoding of the same model. PR-03 (≤ 15%) "
-            "is met only on MSA. Error analysis showed that 63-85% of word errors are substitutions, often "
-            "different spellings of the same dialect word, and that utterances with more than one speaker are the hardest.")
+            "is met only on MSA, inconclusive on code-switching (13.8%, interval 9.4-18.3%) and not met on the Gulf "
+            "and Egyptian sets. Error analysis showed that 63-85% of word errors are substitutions, often "
+            "different spellings of the same dialect word, and that on SADA, utterances without a dialect label (35.1%) and with more than one speaker (30.0%) "
+            "are the hardest.")
     para(d, "Stability and latency. Stable drafts kept rewrites at 0-1.1%, meeting PR-04 everywhere; Deepgram "
-            "rewrote 18-26% of its drafts. Lahja Live's median draft latency is 1.31-1.58 s, close to the 1.5 s "
-            "target, but the 95th percentile (2.08-3.57 s) misses 2.5 s on Gulf and Egyptian audio. Deepgram shows "
-            "drafts sooner (0.86-1.04 s) but commits later (2.4-3.0 s). Removing the loop guard raised CER by up to "
-            "5.8 points (Egyptian 20.4% → 26.2%).")
+            "rewrote 18-26% of its drafts. Lahja Live's median draft latency is 1.31-1.58 s against the 1.5 s "
+            "target (met on MSA and code-switching, inconclusive on both Gulf sets, not met on Egyptian), but the 95th percentile (2.08-3.57 s) misses 2.5 s on Gulf and Egyptian audio. Deepgram shows "
+            "drafts sooner (0.86-1.04 s) but commits later (2.4-3.0 s). With the loop guard off, CER rose on Egyptian "
+            "(20.4% → 26.2%) and SADA (21.6% → 24.8%) and was unchanged elsewhere (one descriptive run).")
     para(d, "Phantom captions and capacity. " +
-            (f"The non-speech test produced {pm['phantom_captions']} phantom captions in {pm['hours']:.1f} h "
+            (f"The first hour of the non-speech set produced {pm['phantom_captions']} phantom captions in {pm['hours']:.1f} h "
              f"({ph['rate']:.1f}/h, 95% interval {ph['ci95'][0]:.1f}-{ph['ci95'][1]:.1f}), so PR-05 is not met; "
-             "half came from instrumental music and half from noise. " if pm else "") +
+             "half came from instrumental music and half from noise, and two were a lone full stop, which the "
+             "cleaner has dropped since this run. " if pm else "") +
             "Two concurrent streams on the laptop raised the median draft latency from 1.44 s to 2.50 s, so the "
             "laptop serves one stream; PR-06 needs the L4, which was not rented. PR-07 was met in the browser "
             "(style changes reached the overlay in 19-23 ms).")
@@ -215,9 +219,9 @@ def main() -> None:
     d.add_heading("5. Deployment and demo", level=1)
     para(d, "The full system runs as a FastAPI service with a dashboard (start and stop, 9:16 preview, four caption "
             "presets, size and position) and a per-stream overlay link. For the course demo the core method is "
-            "packaged as a Colab notebook that runs top to bottom on a T4: it loads both models with Hugging Face "
-            "transformers, repeats the accuracy check on public samples, replays an utterance through the same "
-            "LocalAgreement-2 rule and loop guard, and launches a Gradio app with a share link in which uploaded or "
+            "packaged as a Colab notebook that runs on a free T4: it loads both models with Hugging Face "
+            "transformers, repeats the accuracy check on public samples, replays utterances through a "
+            "re-implementation of the same LocalAgreement-2 rule and loop guard, and launches a Gradio app with a share link in which uploaded or "
             "recorded Arabic speech is captioned live, drafts and committed words shown right to left as on the "
             "overlay. The same app is packaged for Hugging Face Spaces.")
 
@@ -227,7 +231,7 @@ def main() -> None:
             "but not transcribed in time. The dialect checkpoint's training data is undocumented, so test-set "
             "overlap cannot be fully excluded, although a text-overlap check found none. Within these limits, "
             "Lahja Live shows that an open dialect model with a careful commit policy gives live Arabic captions "
-            "that are as accurate as a commercial service on Gulf speech and far more stable on screen. Closing "
+            "that come close to a commercial service in accuracy on Gulf speech and are far more stable on screen. Closing "
             "the remaining gaps needs more dialect training data (for example LoRA fine-tuning on the transcribed "
             "creator recordings), a music detector before the recogniser, and measurement on the L4.")
     para(d, "AI assistance and code. Claude Code (Anthropic) was used as an AI coding assistant for code, tests, "
