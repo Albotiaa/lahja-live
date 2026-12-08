@@ -1,6 +1,6 @@
 PY := .venv/bin/python
 
-.PHONY: setup test serve data align baselines stream phantom tables
+.PHONY: setup test serve data align baselines stream phantom tables submission
 
 setup:            ## virtualenv, dependencies, model conversion
 	/opt/homebrew/bin/python3.13 -m venv .venv
@@ -34,3 +34,10 @@ phantom:          ## PR-05 on the non-speech test half
 
 tables:           ## rebuild every results table from results/runs
 	$(PY) -m eval.tables
+
+submission:       ## dist/Lahja_Live_submission.zip: tracked source, both reports (no audio, models or .env)
+	mkdir -p dist
+	rm -f dist/Lahja_Live_submission.zip
+	git archive --format=zip --prefix=lahja-live/ -o dist/Lahja_Live_submission.zip HEAD
+	cd report && zip -q ../dist/Lahja_Live_submission.zip Lahja_Live_Final_Report_4p.docx Lahja_Live_Sections_4-13.docx
+	@echo "wrote dist/Lahja_Live_submission.zip; add the executed notebook downloaded from Colab before submitting"

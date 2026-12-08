@@ -29,6 +29,7 @@ fixed are logged in `docs/ISSUES.md`; changes to the evaluation design in
 - [#34](https://github.com/Albotiaa/lahja-live/pull/34) Deepgram Nova-3 comparison on the test sessions; final report build for the deadline.
 - [#35](https://github.com/Albotiaa/lahja-live/pull/35) Recorder stops stalled recordings; watcher kept awake with caffeinate (I-22).
 - [#36](https://github.com/Albotiaa/lahja-live/pull/36) Final deliverables: Colab notebook with Gradio demo and Hugging Face Space app (`demo/`), report Sections 11-13, 4-page final report, submission checklist. Report claims fact-checked against the run logs (PR-05 target ≤ 1, pre-freeze exposure, latency verdicts, Deepgram comparison without a paired test).
+- [#37](https://github.com/Albotiaa/lahja-live/pull/37) Demo redesign: blue and white Gradio 6 page with our own icons, live microphone captions through one `LiveSession` path shared with the notebook replay, three live figures, stock-vs-dialect comparison; `make submission` bundle.
 
 ## Phase 6: run queues and results tables ([#6](https://github.com/Albotiaa/lahja-live/pull/6))
 

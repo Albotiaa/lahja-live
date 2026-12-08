@@ -33,3 +33,6 @@ PROGRESS.tmp
 .claude/worktrees/
 results/progress.json
 demo/_notebook_as_script.py
+
+# Submission bundle (make submission)
+dist/
