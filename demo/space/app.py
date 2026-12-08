@@ -109,6 +109,8 @@ def decode_text(audio, which="dialect"):
     return " ".join(w.text for w in decode_words(audio, which))
 
 
+from difflib import SequenceMatcher
+
 OVERLAP_WINDOW_S, MAX_OVERLAP = 0.3, 5
 
 class LocalAgreement:
@@ -146,16 +148,29 @@ class LocalAgreement:
         self.previous = None
         return rest
 
+def stable(drafts, prev_keys):
+    # show a draft only if the previous pass had the same word in the aligned position
+    keys = [for_scoring(w.text) for w in drafts]
+    sm = SequenceMatcher(a=prev_keys, b=keys, autojunk=False)
+    seen = {b.b + i for b in sm.get_matching_blocks() for i in range(b.size)}
+    shown = []
+    for i, w in enumerate(drafts):   # a prefix: never show a later word without the earlier ones
+        if i not in seen:
+            break
+        shown.append(w)
+    return shown, keys
+
 def stream(audio, step_s=1.0, max_buffer_s=15.0, which="dialect", on_update=None):
     # Replay `audio` as if it arrived live. Returns the committed words and a log of every pass.
     policy, offset, log = LocalAgreement(), 0.0, []
-    buf_start = 0
+    buf_start, prev_keys = 0, []
     for t in np.arange(step_s, len(audio) / SR + step_s, step_s):
         now = min(t, len(audio) / SR)
         buf = audio[buf_start:int(now * SR)]
         t0 = time.time()
         hyp = decode_words(buf, which, offset)
         newly, drafts = policy.update(hyp)
+        drafts, prev_keys = stable(drafts, prev_keys)
         log.append({"audio_s": round(now, 1), "decode_s": round(time.time() - t0, 2),
                     "committed": " ".join(w.text for w in policy.committed),
                     "drafts": " ".join(w.text for w in drafts)})
@@ -167,7 +182,7 @@ def stream(audio, step_s=1.0, max_buffer_s=15.0, which="dialect", on_update=None
             # cut the buffer at the end of the last committed word
             offset = max(offset, policy.committed[-1].end if policy.committed else now)
             buf_start = int(offset * SR)
-            policy.previous = None
+            policy.previous, prev_keys = None, []
     final = decode_words(audio[buf_start:], which, offset)
     policy.flush(final)
     if on_update:

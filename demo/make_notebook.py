@@ -264,7 +264,9 @@ md("""
 On a live stream we cannot wait for the speaker to finish. Every *step* (1 s here) the audio
 buffer grows and is decoded again. The newest words often change between passes, so the
 **LocalAgreement-2** rule (Macháček et al., 2023) only *commits* a word once two consecutive
-passes agree on it; the remaining words are shown as *drafts* (60% opacity on the overlay).
+passes agree on it; the remaining words are *drafts* (60% opacity on the overlay).
+A draft is only shown once it has appeared in two passes in a row ("stable drafts"): most words
+that later change were seen in a single pass, so this keeps changing words off the screen.
 
     committed ← committed + LCP(previous pass, current pass)     (beyond what is already committed)
     drafts    = rest of the current pass
@@ -273,6 +275,8 @@ Committed words never change on screen. When the buffer grows past 15 s it is cu
 the last committed word, so each decoding pass stays short.
 """)
 code("""
+from difflib import SequenceMatcher
+
 OVERLAP_WINDOW_S, MAX_OVERLAP = 0.3, 5
 
 class LocalAgreement:
@@ -310,16 +314,29 @@ class LocalAgreement:
         self.previous = None
         return rest
 
+def stable(drafts, prev_keys):
+    # show a draft only if the previous pass had the same word in the aligned position
+    keys = [for_scoring(w.text) for w in drafts]
+    sm = SequenceMatcher(a=prev_keys, b=keys, autojunk=False)
+    seen = {b.b + i for b in sm.get_matching_blocks() for i in range(b.size)}
+    shown = []
+    for i, w in enumerate(drafts):   # a prefix: never show a later word without the earlier ones
+        if i not in seen:
+            break
+        shown.append(w)
+    return shown, keys
+
 def stream(audio, step_s=1.0, max_buffer_s=15.0, which="dialect", on_update=None):
     # Replay `audio` as if it arrived live. Returns the committed words and a log of every pass.
     policy, offset, log = LocalAgreement(), 0.0, []
-    buf_start = 0
+    buf_start, prev_keys = 0, []
     for t in np.arange(step_s, len(audio) / SR + step_s, step_s):
         now = min(t, len(audio) / SR)
         buf = audio[buf_start:int(now * SR)]
         t0 = time.time()
         hyp = decode_words(buf, which, offset)
         newly, drafts = policy.update(hyp)
+        drafts, prev_keys = stable(drafts, prev_keys)
         log.append({"audio_s": round(now, 1), "decode_s": round(time.time() - t0, 2),
                     "committed": " ".join(w.text for w in policy.committed),
                     "drafts": " ".join(w.text for w in drafts)})
@@ -331,7 +348,7 @@ def stream(audio, step_s=1.0, max_buffer_s=15.0, which="dialect", on_update=None
             # cut the buffer at the end of the last committed word
             offset = max(offset, policy.committed[-1].end if policy.committed else now)
             buf_start = int(offset * SR)
-            policy.previous = None
+            policy.previous, prev_keys = None, []
     final = decode_words(audio[buf_start:], which, offset)
     policy.flush(final)
     if on_update:
@@ -346,31 +363,34 @@ pd.DataFrame(log)
 """, space=True)
 
 md("""
-**Rewrites (PR-04).** A draft word that later turns into something else is a *rewrite*: the viewer saw a
-word that changed. The target is at most 5% of words. Below, every word position shown as a draft is
-compared with the word finally committed at that position.
+**Rewrites (PR-04).** A word that appears on screen and then disappears or turns into something else
+is a *rewrite*: the viewer saw a word that changed. The target is at most 5% of displayed words. As in
+the full evaluation, after every pass the old draft tail is aligned with the new committed words plus
+drafts; old words with no match count as rewritten.
 """)
 code("""
 def stream_with_rewrites(audio):
-    shown = {}  # position -> set of texts shown there as a draft
+    st = {"tail": [], "n_committed": 0, "appeared": 0, "retracted": 0}
     def track(committed, drafts, now):
-        for i, w in enumerate(drafts):
-            shown.setdefault(len(committed) + i, set()).add(for_scoring(w.text))
+        new = [for_scoring(w.text) for w in committed[st["n_committed"]:] + list(drafts)]
+        sm = SequenceMatcher(a=st["tail"], b=new, autojunk=False)
+        kept = sum(b.size for b in sm.get_matching_blocks())
+        st["retracted"] += len(st["tail"]) - kept
+        st["appeared"] += len(new) - kept
+        st["tail"], st["n_committed"] = [for_scoring(w.text) for w in drafts], len(committed)
     words, _ = stream(audio, on_update=track)
-    final = [for_scoring(w.text) for w in words]
-    rewrites = sum(1 for p, texts in shown.items() if any(p >= len(final) or t != final[p] for t in texts))
-    return words, rewrites
+    return words, st["retracted"], st["appeared"]
 
 rows = []
 for name, utts in samples.items():
     refs, streamed, offline, n_rw, n_words = [], [], [], 0, 0
     for y, ref in utts[:5]:
-        words, rw = stream_with_rewrites(y)
+        words, rw, shown = stream_with_rewrites(y)
         refs.append(ref); streamed.append(" ".join(w.text for w in words))
-        offline.append(decode_text(y)); n_rw += rw; n_words += max(1, len(words))
+        offline.append(decode_text(y)); n_rw += rw; n_words += shown
     rows.append({"set": name, "offline CER %": round(100 * pooled_cer(refs, offline), 1),
                  "streamed CER %": round(100 * pooled_cer(refs, streamed), 1),
-                 "rewritten words %": round(100 * n_rw / n_words, 1)})
+                 "rewritten words %": round(100 * n_rw / max(1, n_words), 1)})
 pd.DataFrame(rows)
 """)
 
