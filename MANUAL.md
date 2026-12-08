@@ -1,5 +1,25 @@
 # What I need from you
 
+## Final submission checklist (December 2026)
+
+The course grades the final project as live demo 15% + notebook/code 15% +
+4-page report 10%. What exists and what is left for you:
+
+| Deliverable | File | Left for you |
+|---|---|---|
+| 4-page report | `report/Lahja_Live_Final_Report_4p.docx` | Open in Word, check it fits 4 pages, read the AI-assistance line, submit |
+| Full report Sections 4-13 | `report/Lahja_Live_Sections_4-13.docx` | Paste after Sections 1-3 of the October report if the full template report is also due; check 12.3 matches what you want to declare |
+| Colab notebook (code grade) | `demo/Lahja_Live_Colab.ipynb` (also in your Colab: "Lahja_Live_Colab.ipynb") | Runtime > Change runtime type > T4, then Run all; outputs must be visible when you submit |
+| Live demo | last cell of the notebook prints a `gradio.live` share link | Run the notebook shortly before the demo (the link lives 72 h at most, and only while the notebook runs) |
+| Hugging Face Space (optional, "deployed") | `demo/space/` | `hf auth login` once, then `hf repo create lahja-live --repo-type space --space_sdk gradio` and `hf upload <you>/lahja-live demo/space . --repo-type space`; free CPU is slow, a T4 Space runs at live speed |
+
+Demo script (10 min): explain the problem (30 s), show the overlay-style
+Gradio demo on a Gulf clip (2 min), show the stock-vs-dialect table and the
+"اشتركوا في القناة" hallucination of the stock model on SADA (2 min), explain
+LocalAgreement-2 with the pass-by-pass table (3 min), close with the full
+results and what failed (2 min). The instructor may ask you to explain any
+cell: each one is short and commented for that reason.
+
 Step-by-step instructions for everything only you can do. Do them in any
 order, whenever you have time; each one unlocks one part of the project.
 Live status of everything else is in `PROGRESS.md` (or open `PROGRESS.html`
