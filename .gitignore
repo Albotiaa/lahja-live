@@ -32,3 +32,4 @@ PROGRESS.tmp
 # Agent worktrees and live progress state
 .claude/worktrees/
 results/progress.json
+demo/_notebook_as_script.py

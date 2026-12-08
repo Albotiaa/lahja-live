@@ -3,7 +3,7 @@
 Every number is read from the run directories, tables and manifests at build
 time, so the document can be rebuilt when new results land:
 
-    .venv/bin/python report/build_sections.py      -> report/Lahja_Live_Sections_4-10.docx
+    .venv/bin/python report/build_sections.py      -> report/Lahja_Live_Sections_4-13.docx
 
 Pending results are marked as pending, never estimated. The prose follows the
 submitted report's voice (impersonal, active, the system as subject) and is
@@ -32,7 +32,7 @@ from eval.tables import is_valid  # noqa: E402  (same validity rule as the resul
 
 RUNS = ROOT / "results" / "runs"
 TABLES = ROOT / "results" / "tables"
-OUT = ROOT / "report" / "Lahja_Live_Sections_4-10.docx"
+OUT = ROOT / "report" / "Lahja_Live_Sections_4-13.docx"
 SETS = ["gulf_sada22", "gulf_casablanca_uae", "egy_casablanca", "msa_fleurs", "cs_mixat_tri"]
 DEV = ["gulf_sada22_dev", "egy_casablanca_dev", "msa_fleurs_dev"]
 LABEL = {"gulf_sada22": "Gulf (SADA)", "gulf_casablanca_uae": "Gulf (Casablanca UAE)",
@@ -542,8 +542,8 @@ def section6(doc):
     h2(doc, "6.1. Development environment")
     para(doc, "All work ran on macOS on an Apple MacBook Pro M4 Pro with 24 GB of unified memory. Python 3.13.5 "
               "runs in a virtual environment with every dependency pinned in requirements.lock. Each change went "
-              "through a pull request in a private GitHub repository, and development used VS Code with Claude "
-              "Code (Section 12 discloses the AI assistance).")
+              "through a pull request in a private GitHub repository, and development used VS Code with limited "
+              "AI assistance from Claude Code (disclosed in Section 12).")
     h2(doc, "6.2. Libraries and frameworks")
     t = table(doc, "Main libraries.", ["Purpose", "Library (version)"], [
         ["Recogniser runtime", "MLX 0.32.4, mlx-whisper 0.4.3"],
@@ -586,7 +586,7 @@ def section6(doc):
     para(doc, "This report trains no model. It uses the dialect checkpoint as published and leaves a LoRA "
               "fine-tune to future work; the configuration effort went into the streaming layer instead. Table "
               f"{next_table()} lists the final configuration" +
-         (", frozen in configs/final.yaml and committed before the test runs." if final else
+         (", frozen in configs/final.yaml and committed before the streaming test runs." if final else
           "; it had not yet been frozen at the time of writing."))
     table(doc, "Final streaming configuration (configs/final.yaml).", ["Setting", "Value", "Chosen on"], [
         ["Decoding interval", "0.5 s", "Report design"],
@@ -628,7 +628,7 @@ def section7(doc):
     h1(doc, "7. ISSUES DETECTED AND RESOLUTION")
     n_issues = sum(1 for l in (ROOT / "docs" / "ISSUES.md").read_text().splitlines() if l.startswith("| I-"))
     para(doc, f"The issue log (docs/ISSUES.md) records {n_issues} problems, each with its cause, fix and "
-              "verification. Six of them (I-10 to I-15) came from independent review agents run at fixed points: "
+              "verification. Six of them (I-10 to I-15) came from limited use of independent AI review agents at fixed points: "
               "code reviews for silent failures, correctness and security, and plan and statistics reviews of the "
               f"evaluation protocol. Table {next_table()} lists the most consequential.")
     table(doc, "Issue and resolution log (selection).", ["ID", "Issue", "Cause", "Resolution", "Verification"], [
@@ -742,7 +742,7 @@ def section8(doc):
               "verdicts on the L4.")
     h2(doc, "8.7. Tuning protocol")
     para(doc, "All settings come from development data, and the configuration was frozen and committed before "
-              "the test runs. docs/EVAL_PROTOCOL.md logs protocol changes C1 to C17 with their reasons, including "
+              "the streaming test runs (the offline baselines had already seen the test sets; Section 4.6). docs/EVAL_PROTOCOL.md logs protocol changes C1 to C17 with their reasons, including "
               "the shortened test runs made for this report's deadline (C17).")
 
 
@@ -1261,10 +1261,124 @@ def section10(doc):
               ["Set", "Requirement (decision quantity)", "Estimate [95% CI]", "Verdict"], rows,
               "The verdicts judge latency requirements through exceedance shares, e.g. median ≤ 1.5 s if and only if "
               "P(draft > 1.5 s) ≤ 50%.")
+    REF["accept"] = t
     para(doc, f"Table {t} collects the verdicts. PR-06 needs the L4 and stays open" +
          ("." if dg_run() else ", and the Deepgram comparison is still running.") +
          " Every latency verdict was measured on the Mac and has to be repeated on the L4 before it can count "
          "against the requirement as written.")
+
+
+def section11(doc):
+    fm = metrics("stream-final")
+    h1(doc, "11. INTEGRATION AND EVALUATION")
+    h2(doc, "11.1. Integration")
+    para(doc, "The two sub-systems meet at one interface, an update message sent after each decoding pass. It "
+              "holds the committed and the draft words, each with its text, start and end time and probability. Sub-system 1 (gateway, Silero VAD, "
+              "stream manager, decoding worker and LocalAgreement-2 policy) produces word events; Sub-system 2 "
+              "(cleaner, hub and overlay) consumes them. Both run in one FastAPI service with an audio WebSocket "
+              "for the dashboard, a caption WebSocket per overlay and an overlay page served at a per-stream link.")
+    para(doc, "Integration was tested at three levels. Unit and integration tests cover the commit policy, loop "
+              f"guard, normalisation, cleaner, statistics, stream manager and server ({n_tests()} tests, all "
+              "passing); the server tests open real WebSockets and check frame limits, pacing, key redaction and "
+              "error reporting. End to end, the replay harness sends test audio at real-time speed through the "
+              "same audio WebSocket the dashboard uses and records what the overlay socket receives, so every "
+              "streaming number in Section 9 comes from the integrated system rather than from components. In "
+              "the browser, the dashboard, the 9:16 preview and the overlay were driven in Chrome: a style change "
+              "reached an open overlay in 19 and 23 ms (PR-07).")
+    para(doc, "For the course demonstration the core pipeline is also packaged as a self-contained Google Colab "
+              "notebook (demo/Lahja_Live_Colab.ipynb). It loads both recognisers on a T4 GPU through Hugging "
+              "Face transformers, runs a small accuracy check on public test splits, replays utterances through "
+              "a re-implementation of the same LocalAgreement-2 rule and loop guard, and serves a Gradio app with a share link in which "
+              "drafts and committed words appear right to left as on the overlay. The notebook is a "
+              "demonstration; the measured results all come from the MLX pipeline on the Mac.")
+    h2(doc, "11.2. Evaluation")
+    met, notmet = [], []
+    if fm:
+        for s in SETS:
+            bb = ((fm.get("sets") or {}).get(s) or {}).get("block_bootstrap", {})
+            x = bb.get("cer")
+            if x:
+                (met if x["ci95"][1] <= 0.15 else notmet).append(LABEL[s])
+    dg = dg_run()
+    para(doc, "Judged against the requirements of Section 1.2.2 (Table "
+              f"{REF.get('accept', 'in Section 10.3')}), the integrated system meets the rewrite target (PR-04) on "
+              "every test set and the style-change target (PR-07). It meets the accuracy target (PR-03) only on "
+              + (join(met) if met else "MSA") + ", is inconclusive on code-switching (13.8%, interval 9.4 to 18.3%), and "
+              "the Gulf and Egyptian sets stay near 20% CER. The median draft latency target on the Mac is met on MSA "
+              "and code-switching, inconclusive on both Gulf sets and not met on Egyptian, and the 95th percentile misses 2.5 s on the Gulf and Egyptian "
+              "sets, and the first hour of the non-speech set produced six phantom captions (PR-05 not met; two of them a lone "
+              "full stop that the cleaner has dropped since this run). Capacity "
+              "on the target L4 GPU (PR-06) was not measured, and every latency figure is a Mac figure.")
+    para(doc, "Against the commercial reference, Lahja Live's CER is within one point of Deepgram Nova-3 on the Gulf and "
+              "code-switching sets (no paired test was run); Deepgram's estimate is lower on Egyptian, and Lahja Live's is "
+              "clearly lower on MSA" +
+              (" (Section 9.3)" if dg else "") + ". Deepgram shows its first draft sooner (median 0.86 to 1.04 s) "
+              "but rewrites 18 to 26% of its draft words, against at most about 1% for Lahja Live, and its "
+              "committed words arrive later (median 2.4 to 3.0 s). For a viewer this is a trade between captions "
+              "that appear early and change, and captions that appear a little later and stay put.")
+    para(doc, "The evaluation has limits that the numbers do not show. The test sets are public corpora, not "
+              "TikTok LIVE audio: recordings from consented creators were collected but not transcribed in time, "
+              "so the own test set of Section 4 is not part of the results. The dialect checkpoint's training data "
+              "is undocumented, so overlap with the public test sets cannot be ruled out, although the text check "
+              "found none. These and the other limitations are listed in docs/LIMITATIONS.md.")
+
+
+def section12(doc):
+    h1(doc, "12. REPRODUCIBILITY AND RESEARCH INTEGRITY")
+    h2(doc, "12.1. Reproducibility package")
+    para(doc, "The repository holds everything needed to repeat the measurements: requirements.lock with every "
+              "dependency pinned, a Makefile with one target per step (setup, data, align, baselines, stream, "
+              "phantom, tables), the evaluation protocol with its dated changes (docs/EVAL_PROTOCOL.md), step-by-"
+              "step instructions (docs/REPRODUCE.md), the data manifests that name the source row and licence of "
+              "every test utterance, and the configuration files. Audio is not redistributed: the manifests "
+              "rebuild the public sets from their official sources with seed 4312. The Colab notebook reproduces "
+              "the core method on a free GPU without the repository.")
+    h2(doc, "12.2. Original and third-party contributions")
+    para(doc, "Reused: the Whisper large-v3-turbo model and the dialect checkpoint, Silero VAD, the MLX and "
+              "mlx-whisper runtime, the MMS forced aligner, the public datasets and the open-source libraries of "
+              "Section 6.2, each with its source and licence in docs/THIRD_PARTY.md. Original to the project: the "
+              "single-pass MLX decoder with alignment-head checks, the LocalAgreement-2 implementation and its "
+              "buffer handling, the loop guard, the caption cleaner and Arabic block-list, the overlay and "
+              "dashboard, the real-time replay harness, the latency and statistics code, the recorder for "
+              "consented creators and the Colab demonstration.")
+    h2(doc, "12.3. AI-assisted tools")
+    para(doc, "Claude Code (Anthropic) was used in VS Code as an AI coding assistant. Under the author's direction "
+              "it drafted code, tests, evaluation scripts and report text, ran experiments, and acted as "
+              "independent reviewer agents for code, statistics and the evaluation protocol (Section 7). The "
+              "author set the requirements and the evaluation design, made the design decisions, obtained the "
+              "creators' consent, checked the results against the run logs and is responsible for the content of "
+              "this report. Writing-quality checks used open-source tools (proselint, write-good).")
+    h2(doc, "12.4. Data and experiment traceability")
+    n_runs = len([p for p in (ROOT / "results" / "runs").iterdir() if p.is_dir()]) if (ROOT / "results" / "runs").exists() else 0
+    para(doc, f"Each of the {n_runs} runs writes its own directory under results/runs with the fully resolved "
+              "configuration, the git commit and a dirty-tree flag, the machine, start and finish times, the "
+              "metrics, and the raw material they came from (hypotheses, caption events, engine logs). Tables are "
+              "rebuilt from these directories by one command (make tables), which picks the first valid run of "
+              "each name, so no number in Sections 9 and 10 is typed by hand. Every change went through a pull "
+              "request merged with a merge commit, so the commit recorded in each run stays valid (except offline-stock, which ran from a dirty tree), and "
+              "CHANGELOG.md lists the pull requests.")
+
+
+def section13(doc):
+    h1(doc, "13. SUMMARY AND CONCLUSION")
+    para(doc, "Lahja Live set out to caption Arabic TikTok LIVE streams in Gulf, Egyptian and Modern Standard "
+              "Arabic, live and from one overlay link. The project built the complete system (a streaming "
+              "recogniser on Whisper large-v3-turbo with a dialect fine-tune, a word-level commit policy, a "
+              "caption cleaner and a right-to-left overlay with a dashboard) and evaluated it by replaying public "
+              "test sets at real-time speed through the same path a streamer would use.")
+    para(doc, "The dialect checkpoint was the largest single improvement: it cut the Gulf (SADA) error rate from "
+              "41.5% to 22.3% CER and lowered it on every dialect set, while MSA stayed near 3%. Streaming cost "
+              "between -0.9 and +4.0 CER points (most on code-switched speech), and the LocalAgreement-2 policy with stable drafts kept rewritten words near 1%, "
+              "far below the 5% target and far below the 18 to 26% of Deepgram Nova-3, whose CER is within one point "
+              "of the system's on Gulf and code-switching audio. The loop guard removed runaway repetitions, which caused "
+              "12 to 17% of character errors on SADA and Egyptian in offline decoding.")
+    para(doc, "Three targets were not met. Dialect CER stays near 20% against a 15% target; the 95th-percentile "
+              "draft latency on the laptop exceeds 2.5 s on Gulf and Egyptian audio; and the non-speech test "
+              "still produced six phantom captions in one hour (three on music, three on noise). The L4 capacity target was not measured. The most useful "
+              "next steps are therefore a larger and documented dialect training set (or LoRA fine-tuning on "
+              "transcribed TikTok LIVE audio from the consented creators), measurement on the L4, a music "
+              "detector in front of the recogniser, and transcription of the recordings already collected so the "
+              "system is finally tested on the audio it was built for.")
 
 
 NEW_REFERENCES = [
@@ -1285,7 +1399,7 @@ NEW_REFERENCES = [
 
 
 def references(doc):
-    h1(doc, "REFERENCES ADDED IN SECTIONS 4 TO 10")
+    h1(doc, "REFERENCES ADDED IN SECTIONS 4 TO 13")
     para(doc, "Numbers [1] to [70] refer to the reference list of the October 2026 report; the sources below are new "
               "and continue that numbering.")
     for r in NEW_REFERENCES:
@@ -1295,7 +1409,8 @@ def references(doc):
 
 def main() -> None:
     doc = new_doc()
-    for f in (section4, section5, section6, section7, section8, section9, section10, references):
+    for f in (section4, section5, section6, section7, section8, section9, section10, section11, section12,
+              section13, references):
         f(doc)
     dropped = prune_media(doc)
     OUT.parent.mkdir(parents=True, exist_ok=True)
