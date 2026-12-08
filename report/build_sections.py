@@ -1310,7 +1310,7 @@ def section11(doc):
     para(doc, "Against the commercial reference, Lahja Live is about as accurate as Deepgram Nova-3 on the Gulf and "
               "code-switching sets, less accurate on Egyptian, and more accurate on MSA" +
               (" (Section 9.3)" if dg else "") + ". Deepgram shows its first draft sooner (median 0.86 to 1.04 s) "
-              "but rewrites 18 to 27% of its draft words, against at most about 1% for Lahja Live, and its "
+              "but rewrites 18 to 26% of its draft words, against at most about 1% for Lahja Live, and its "
               "committed words arrive later (median 2.4 to 3.0 s). For a viewer this is a trade between captions "
               "that appear early and change, and captions that appear a little later and stay put.")
     para(doc, "The evaluation has limits that the numbers do not show. The test sets are public corpora, not "
@@ -1366,7 +1366,7 @@ def section13(doc):
     para(doc, "The dialect checkpoint was the largest single improvement: it cut the Gulf (SADA) error rate from "
               "41.5% to 22.3% CER and lowered it on every dialect set, while MSA stayed near 3%. Streaming cost "
               "little accuracy, and the LocalAgreement-2 policy with stable drafts kept rewritten words near 1%, "
-              "far below the 5% target and far below the 18 to 27% of Deepgram Nova-3, which the system matches "
+              "far below the 5% target and far below the 18 to 26% of Deepgram Nova-3, which the system matches "
               "on Gulf and code-switching audio. The loop guard removed runaway repetitions that had caused a "
               "large share of the dialect errors.")
     para(doc, "Three targets were not met. Dialect CER stays near 20% against a 15% target; the 95th-percentile "

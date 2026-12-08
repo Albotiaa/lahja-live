@@ -100,6 +100,10 @@ def main() -> None:
     dgm = json.loads((dgr / "metrics.json").read_text()) if dgr and (dgr / "metrics.json").exists() else {}
     pm = B.metrics("phantom-test") or {}
 
+    n_files, rec_min = B.recordings()
+    creators = {f.name.rsplit("-", 2)[0] for f in (ROOT / "data" / "recordings" / "raw").glob("*.ts")}
+    rec_txt = f"about {rec_min / 60:.0f} hours of audio from {len(creators)} consented creators"
+
     d = doc_setup()
     t = d.add_paragraph()
     t.alignment = WD_ALIGN_PARAGRAPH.CENTER
@@ -196,7 +200,7 @@ def main() -> None:
             "is met only on MSA. Error analysis showed that 63-85% of word errors are substitutions, often "
             "different spellings of the same dialect word, and that utterances with more than one speaker are the hardest.")
     para(d, "Stability and latency. Stable drafts kept rewrites at 0-1.1%, meeting PR-04 everywhere; Deepgram "
-            "rewrote 18-27% of its drafts. Lahja Live's median draft latency is 1.31-1.58 s, close to the 1.5 s "
+            "rewrote 18-26% of its drafts. Lahja Live's median draft latency is 1.31-1.58 s, close to the 1.5 s "
             "target, but the 95th percentile (2.08-3.57 s) misses 2.5 s on Gulf and Egyptian audio. Deepgram shows "
             "drafts sooner (0.86-1.04 s) but commits later (2.4-3.0 s). Removing the loop guard raised CER by up to "
             "5.8 points (Egyptian 20.4% → 26.2%).")
@@ -219,7 +223,7 @@ def main() -> None:
 
     d.add_heading("6. Limitations and conclusion", level=1)
     para(d, "All latency figures are from a laptop, not the L4 named in the requirements. The test sets are "
-            "public corpora rather than TikTok LIVE audio: about seven hours were recorded from consented creators "
+            "public corpora rather than TikTok LIVE audio: " + rec_txt + " were recorded "
             "but not transcribed in time. The dialect checkpoint's training data is undocumented, so test-set "
             "overlap cannot be fully excluded, although a text-overlap check found none. Within these limits, "
             "Lahja Live shows that an open dialect model with a careful commit policy gives live Arabic captions "
