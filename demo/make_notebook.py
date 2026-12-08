@@ -176,11 +176,14 @@ def decode_words(audio: np.ndarray, which="dialect", offset=0.0):
     times = out["token_timestamps"][0].tolist()
     pieces = processor.tokenizer.convert_ids_to_tokens(ids)
     words, group = [], []   # group = (token id, time) of the word being built
+    dur = len(audio) / SR   # Whisper pads to 30 s: keep times inside the real audio
     def close(next_time):
         if group:
             text = processor.tokenizer.decode([i for i, _ in group]).strip()
             if text:
-                words.append(Word(text, offset + group[0][1], offset + next_time))
+                end = min(next_time, dur)
+                start = min(group[0][1], end)
+                words.append(Word(text, offset + start, offset + end))
             group.clear()
     for k, (i, piece) in enumerate(zip(ids, pieces)):
         if i >= processor.tokenizer.eos_token_id:   # special tokens (start, language, task, end)
