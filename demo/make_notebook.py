@@ -49,7 +49,7 @@ This notebook shows the core of the system end to end, on a free Colab T4:
 4. **Results** of the full evaluation that ran on the project laptop.
 5. **Live demo**: a Gradio app with a share link. Upload or record Arabic speech and watch the captions appear.
 
-Runtime: *Runtime > Change runtime type > T4 GPU*, then *Runtime > Run all* (about 10 minutes).
+Runtime: *Runtime > Change runtime type > T4 GPU*, then *Runtime > Run all* (about 15 minutes).
 """)
 
 md("## 1. Setup")
@@ -364,7 +364,7 @@ def stream_with_rewrites(audio):
 rows = []
 for name, utts in samples.items():
     refs, streamed, offline, n_rw, n_words = [], [], [], 0, 0
-    for y, ref in utts[:8]:
+    for y, ref in utts[:5]:
         words, rw = stream_with_rewrites(y)
         refs.append(ref); streamed.append(" ".join(w.text for w in words))
         offline.append(decode_text(y)); n_rw += rw; n_words += max(1, len(words))
