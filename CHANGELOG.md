@@ -30,6 +30,7 @@ fixed are logged in `docs/ISSUES.md`; changes to the evaluation design in
 - [#35](https://github.com/Albotiaa/lahja-live/pull/35) Recorder stops stalled recordings; watcher kept awake with caffeinate (I-22).
 - [#36](https://github.com/Albotiaa/lahja-live/pull/36) Final deliverables: Colab notebook with Gradio demo and Hugging Face Space app (`demo/`), report Sections 11-13, 4-page final report, submission checklist. Report claims fact-checked against the run logs (PR-05 target ≤ 1, pre-freeze exposure, latency verdicts, Deepgram comparison without a paired test).
 - [#37](https://github.com/Albotiaa/lahja-live/pull/37) Demo redesign: blue and white Gradio 6 page with our own icons, live microphone captions through one `LiveSession` path shared with the notebook replay, three live figures, stock-vs-dialect comparison; `make submission` bundle.
+- [#38](https://github.com/Albotiaa/lahja-live/pull/38) Submission: notebook word times read from the alignment heads in one extra pass (7.5× faster on Colab's transformers 5.24, same words), executed notebook, final report in `report/`, project page in `site/` (lahja-live.vercel.app), submission table in the README; repository made public.
 
 ## Phase 6: run queues and results tables ([#6](https://github.com/Albotiaa/lahja-live/pull/6))
 
