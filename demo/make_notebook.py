@@ -511,7 +511,7 @@ screen, including the time of the pass that found it. It is roughly 1.5 steps pl
 waits half a step for the next pass, and a stable draft needs a second pass. The submitted version
 decoded every 1.0 s over up to 15 s of audio, with plain attention and the encoder run twice. The fast
 version decodes every 0.4 s over up to 8 s, with one encoder run and fused attention. Both run below on
-the same audio: the five clips of each set back to back, about a minute of continuous speech, replayed
+the same audio: the twenty clips of each set from Section 5 back to back, one to two minutes of speech, replayed
 in real time (a pass slower than the step delays the next one, so no queueing is hidden).
 """)
 code("""
@@ -523,7 +523,7 @@ VERSIONS = {"submitted": dict(step_s=1.0, max_buffer_s=15.0, fast=False),
             "fast":      dict(step_s=STEP_S, max_buffer_s=MAX_BUFFER_S, fast=True)}
 rows = []
 for name, utts in samples.items():
-    y, ref = long_stream(utts[:5])
+    y, ref = long_stream(utts)
     for version, v in VERSIONS.items():
         s = replay(y, v["step_s"], session=LiveSession(max_buffer_s=v["max_buffer_s"], fast=v["fast"]))
         st = s.stats()
@@ -565,7 +565,7 @@ md("""
 
 A small web app with a share link. Three ways to feed it Arabic speech:
 
-* **Microphone**: speak, and the audio streams to the GPU one second at a time through `LiveSession`.
+* **Microphone**: speak, and the audio streams to the GPU in 0.4 s chunks through `LiveSession`.
 * **Sample**: a clip from the test sets above, replayed at live speed.
 * **Upload**: your own clip (up to 90 s), replayed at live speed.
 
@@ -871,7 +871,8 @@ md("""
 
 * **Worked:** the dialect fine-tune roughly halves the Gulf error rate of the stock model (SADA 41.5% → 22.3%)
   and keeps MSA near 3%. LocalAgreement-2 keeps rewrites near 1%, far below the 5% target, and the streamed
-  text costs at most 4 CER points against decoding each utterance whole.
+  text costs at most 4 CER points against decoding each utterance whole. On the T4, a shorter step, an 8 s
+  window and one encoder run per pass cut the caption delay by 2.2–3x (about 3–3.7 s to 1.2–1.6 s, Section 6).
 * **Did not work:** the 15% CER target holds only for MSA; Gulf and Egyptian stay around 20%. The p95 draft
   latency (2.4–3.6 s on the laptop) misses the 2.5 s target on Gulf and Egyptian, and the non-speech test still
   produced 6 phantom captions in an hour (target ≤ 1).
