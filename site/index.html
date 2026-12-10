@@ -38,10 +38,16 @@ h1{font-size:clamp(32px,4.6vw,46px);line-height:1.12;font-weight:600;letter-spac
 .stage::before{content:"";position:absolute;inset:0;background:radial-gradient(120% 60% at 50% 30%,#1a2a55 0,var(--navy) 70%)}
 .live{position:absolute;top:16px;left:16px;display:flex;align-items:center;gap:6px;font-size:12px;font-weight:600;color:#fff;background:rgba(255,255,255,.12);padding:4px 10px;border-radius:999px}
 .live i{width:6px;height:6px;border-radius:50%;background:#fff}
-.band{position:absolute;left:16px;right:16px;bottom:22%;direction:rtl;text-align:center;font:700 21px/1.5 "Noto Sans Arabic",sans-serif;color:#fff}
-.band span{display:block}
-.band span span{display:inline}
+.stage video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.band{position:absolute;left:16px;right:16px;bottom:20%;height:3em;display:flex;flex-direction:column;justify-content:flex-end;overflow:hidden;direction:rtl;text-align:center;font:700 19px/1.5 "Noto Sans Arabic",sans-serif;color:#fff;text-shadow:0 1px 3px rgba(0,0,0,.7)}
+.band p{margin:0}
 .band .d{opacity:.6}
+.sound{position:absolute;right:12px;bottom:12px;width:32px;height:32px;border:0;border-radius:999px;background:rgba(255,255,255,.16);color:#fff;display:grid;place-items:center;cursor:pointer}
+.sound:focus-visible{outline:2px solid #fff;outline-offset:2px}
+.sound svg{width:16px;height:16px}
+.credit{margin:12px 0 0;font-size:12px;color:var(--muted);text-align:center}
+.stage-wrap{justify-self:center;width:min(300px,100%)}
+.stage-wrap .stage{width:100%}
 section{padding:72px 0;border-top:1px solid var(--line)}
 h2{font-size:28px;line-height:1.25;font-weight:600;letter-spacing:-.01em;margin:0 0 12px}
 .sub{color:var(--muted);margin:0 0 36px;max-width:40em}
@@ -90,9 +96,14 @@ footer{border-top:1px solid var(--line);padding:32px 0 48px;font-size:14px;color
     <p class="lede">Lahja Live captions a TikTok LIVE in Gulf, Egyptian and Modern Standard Arabic, word by word, for viewers who watch on mute. The streamer adds one overlay link and goes live.</p>
     <div class="actions"><a class="btn primary" href="https://github.com/Albotiaa/lahja-live">Source code on GitHub</a><a class="btn ghost" href="https://colab.research.google.com/github/Albotiaa/lahja-live/blob/main/demo/Lahja_Live_Colab.ipynb">Open the notebook in Colab</a></div>
   </div>
-  <div class="stage" role="img" aria-label="A 9:16 live stream frame with a two-line Arabic caption">
+  <div class="stage-wrap">
+  <div class="stage">
+    <video id="live" src="live.mp4" poster="live-poster.jpg" autoplay muted loop playsinline aria-label="A TikTok LIVE with Lahja Live captions"></video>
     <span class="live"><i></i>LIVE</span>
-    <div class="band" id="band"><span>يا هلا والله بالشباب، اليوم عندنا</span><span class="d">تحدي جديد</span></div>
+    <div class="band" id="band" aria-live="off"><p>&nbsp;</p></div>
+    <button class="sound" id="sound" aria-label="Turn sound on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M11 5 6 9H3v6h3l5 4z"/><path id="wave" d="m16 9 5 6m0-6-5 6"/></svg></button>
+  </div>
+  <p class="credit">Real Lahja Live captions on a LIVE by @talal_sam, shown with permission</p>
   </div>
 </div>
 
@@ -143,19 +154,26 @@ footer{border-top:1px solid var(--line);padding:32px 0 48px;font-size:14px;color
 <section id="demo">
   <h2>Demo</h2>
   <p class="sub">The course notebook runs the system on a free Colab T4 and opens a web demo: speak into the microphone, play a held-out sample or upload a clip. <a href="https://colab.research.google.com/github/Albotiaa/lahja-live/blob/main/demo/Lahja_Live_Colab.ipynb">Open it in Colab</a>, choose a T4 GPU and run all cells.</p>
-  <div class="demo"><img src="demo.gif" alt="The Lahja Live web demo captioning a Gulf Arabic sample live" loading="lazy" onerror="document.getElementById('demo').hidden=true"></div>
+  <div class="demo"><video src="demo-test-stream.mp4" poster="demo-test-stream.jpg" controls muted playsinline preload="metadata" aria-label="Annotated recording: the web demo captions 40 seconds of a recorded TikTok LIVE by @talal_sam, then compares the result with stock Whisper"></video></div>
+  <p class="sub">Recorded on the Colab T4 demo with a held-out test stream (@talal_sam, Gulf Arabic): 63 words committed, 2.5 s median caption delay, 1.6% of shown words rewritten.</p>
 </section>
 
 <footer><a href="https://github.com/Albotiaa/lahja-live">github.com/Albotiaa/lahja-live</a> · Lahja Live · AIN4312, Bahçeşehir University · Whisper large-v3-turbo fine-tuned on Arabic dialects, LocalAgreement-2 commit policy</footer>
 </div>
 <script>
-// replay the caption word by word: the newest two words are drafts, the rest committed
-(()=>{const b=document.getElementById('band');if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
-const words=["يا","هلا","والله","بالشباب،","اليوم","عندنا","تحدي","جديد"];let n=0;
-function draw(){const k=n%(words.length+4),shown=words.slice(0,Math.min(k,words.length)),live=k<=words.length;
-const w=(x,i)=>`<span class="${live&&i>=shown.length-2?'d':''}">${x}</span>`;
-b.innerHTML='<span>'+(shown.slice(0,4).map(w).join(' ')||'&nbsp;')+'</span><span>'+(shown.slice(4).map((x,i)=>w(x,i+4)).join(' ')||'&nbsp;')+'</span>';n++}
-setInterval(draw,650);draw()})();
+// play the captions Lahja Live produced for this clip, pass by pass, in step with the video
+(async()=>{const v=document.getElementById('live'),b=document.getElementById('band'),btn=document.getElementById('sound');
+btn.onclick=()=>{v.muted=!v.muted;btn.setAttribute('aria-label',v.muted?'Turn sound on':'Turn sound off');
+document.getElementById('wave').setAttribute('d',v.muted?'m16 9 5 6m0-6-5 6':'M15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13')};
+let passes=[];try{passes=(await (await fetch('live-captions.json')).json()).passes}catch(e){return}
+const LAG=0.7; // about one decoding pass on a GPU before a pass reaches the screen
+let shown=-2;
+function tick(){const t=v.currentTime;let i=-1;for(let k=0;k<passes.length;k++){if(passes[k].t+LAG<=t)i=k;else break}
+if(i!==shown){shown=i;const p=passes[i]||{committed:[],drafts:[]};
+const esc=x=>x.replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
+b.innerHTML='<p>'+p.committed.map(esc).join(' ')+(p.drafts.length?' <span class="d">'+p.drafts.map(esc).join(' ')+'</span>':'')+'&nbsp;</p>'}
+requestAnimationFrame(tick)}
+requestAnimationFrame(tick)})();
 </script>
 </body>
 </html>

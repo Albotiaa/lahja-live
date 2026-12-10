@@ -21,6 +21,7 @@ evaluation behind its results.
 | Notebook to run yourself | [Open in Colab](https://colab.research.google.com/github/Albotiaa/lahja-live/blob/main/demo/Lahja_Live_Colab.ipynb) (Runtime > Change runtime type > T4 GPU, then Run all) |
 | Live demo | the last cell of the notebook opens a web app with a share link: microphone, samples and upload |
 | Project page | <https://lahja-live.vercel.app> |
+| Demo recording (annotated, a held-out TikTok LIVE test stream) | [`site/demo-test-stream.mp4`](site/demo-test-stream.mp4) |
 | Demo script for the presentation | [`MANUAL.md`](MANUAL.md) |
 | Results tables | [`results/tables/`](results/tables/) |
 

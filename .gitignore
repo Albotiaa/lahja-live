@@ -37,3 +37,6 @@ demo/_notebook_as_script.py
 # Submission bundle (make submission)
 dist/
 .vercel/
+
+# Project page videos (small, public, consented)
+!site/*.mp4
