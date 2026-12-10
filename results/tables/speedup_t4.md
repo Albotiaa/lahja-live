@@ -1,0 +1,27 @@
+# Caption delay on the Colab T4: submitted vs fast decoding
+
+Post-freeze engineering measurement, Colab T4, branch `speedup-t4` (notebook path only; not part of
+the pre-registered evaluation in docs/EVAL_PROTOCOL.md). Audio: the 20 utterances per set that
+Section 5 of the notebook loads, back to back with 0.5 s pauses, replayed in real time (a pass slower
+than the step delays the next one). Delay = median time from the end of a word to its first display,
+including the pass that found it. CER = committed words against the joined references, one stream per set.
+
+| Set | Version | Audio s | Delay s | p90 delay s | Decode s | CER % | Rewritten % |
+|---|---|---|---|---|---|---|---|
+| Gulf (SADA) | submitted (1.0 s step, 15 s window) | 122 | 2.95 | 5.50 | 0.83 | 31.8 | 2.3 |
+| Gulf (SADA) | fast, 0.4 s step, 8 s window | 122 | 1.20 | 3.12 | 0.35 | 29.1 | 0.6 |
+| Gulf (SADA) | fast, 0.5 s step, 8 s window | 122 | 1.36 | 2.63 | 0.35 | 30.2 | 1.7 |
+| Egyptian (Casablanca) | submitted | 63 | 3.61 | 9.50 | 1.19 | 31.6 | 0.0 |
+| Egyptian (Casablanca) | fast, 0.4 s, 8 s | 63 | 1.61 | 3.28 | 0.45 | 26.5 | 2.0 |
+| Egyptian (Casablanca) | fast, 0.5 s, 8 s | 63 | 1.57 | 3.37 | 0.49 | 26.5 | 0.7 |
+| Gulf (Casablanca UAE) | submitted | 100 | 3.74 | 7.53 | 1.05 | 18.2 | 3.3 |
+| Gulf (Casablanca UAE) | fast, 0.4 s, 8 s | 100 | 1.26 | 2.05 | 0.41 | 20.0 | 1.5 |
+| Gulf (Casablanca UAE) | fast, 0.5 s, 8 s | 100 | 1.38 | 2.37 | 0.42 | 20.3 | 0.5 |
+
+Rewritten words pooled over the three sets: submitted 2.19%, fast 0.4 s 1.31%, fast 0.5 s 0.94%.
+
+Offline accuracy check (Section 5, 20 utterances per set) with the fast decoder: dialect CER
+31.7 / 29.6 / 18.3 vs 31.2 / 29.6 / 18.5 submitted (SADA / Egyptian / UAE); stock unchanged.
+
+First, smaller run (5 utterances per set, notebook Section 6): delay 2.96 -> 1.17, 4.43 -> 1.52,
+4.26 -> 1.57 s (SADA / Egyptian / UAE).
