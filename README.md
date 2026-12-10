@@ -11,6 +11,19 @@ AIN4312 course project. The design and requirements are in the project
 report (Sections 1 to 4); this repository is the implementation and the
 evaluation behind its results.
 
+## Submission
+
+| Part | Where |
+|---|---|
+| Final report (4 pages) | [`report/Lahja_Live_Final_Report_4p.docx`](report/Lahja_Live_Final_Report_4p.docx) |
+| Full write-up (Sections 4 to 13) | [`report/Lahja_Live_Sections_4-13.docx`](report/Lahja_Live_Sections_4-13.docx) |
+| Notebook, run on a Colab T4 with its outputs | [`demo/Lahja_Live_Colab_executed.ipynb`](demo/Lahja_Live_Colab_executed.ipynb) |
+| Notebook to run yourself | [Open in Colab](https://colab.research.google.com/github/Albotiaa/lahja-live/blob/main/demo/Lahja_Live_Colab.ipynb) (Runtime > Change runtime type > T4 GPU, then Run all) |
+| Live demo | the last cell of the notebook opens a web app with a share link: microphone, samples and upload |
+| Project page | <https://lahja-live.vercel.app> |
+| Demo script for the presentation | [`MANUAL.md`](MANUAL.md) |
+| Results tables | [`results/tables/`](results/tables/) |
+
 ## Run it
 
 ```bash
