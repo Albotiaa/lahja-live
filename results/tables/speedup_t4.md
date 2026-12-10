@@ -25,3 +25,29 @@ Offline accuracy check (Section 5, 20 utterances per set) with the fast decoder:
 
 First, smaller run (5 utterances per set, notebook Section 6): delay 2.96 -> 1.17, 4.43 -> 1.52,
 4.26 -> 1.57 s (SADA / Egyptian / UAE).
+
+## Run 2: clean Run all of the final notebook (commit bed5894), saved as the executed notebook
+
+| Set | Version | Audio s | Delay s | Decode s | CER % | Rewritten % |
+|---|---|---|---|---|---|---|
+| Gulf (SADA) | submitted | 122 | 2.98 | 0.83 | 30.6 | 1.7 |
+| Gulf (SADA) | fast (0.4 s, 8 s) | 122 | 1.03 | 0.33 | 31.7 | 1.7 |
+| Egyptian (Casablanca) | submitted | 63 | 3.35 | 0.99 | 23.7 | 0.7 |
+| Egyptian (Casablanca) | fast | 63 | 1.24 | 0.40 | 29.2 | 0.7 |
+| Gulf (Casablanca UAE) | submitted | 100 | 3.67 | 0.96 | 17.3 | 2.9 |
+| Gulf (Casablanca UAE) | fast | 100 | 1.21 | 0.38 | 19.1 | 2.4 |
+
+Delay ratio submitted / fast: 2.89 (SADA), 2.70 (Egyptian), 3.03 (UAE).
+
+## Reading the two runs
+
+- Caption delay: 2.2-3.0x lower in both runs, on every set. Robust.
+- Streamed CER on a single 1-2 minute stream is noisy between runs, because real-time replay sizes each
+  chunk by the measured GPU time, so buffer boundaries differ run to run. The unchanged submitted version
+  itself gave 31.6% and 23.7% on the Egyptian stream in the two runs. Averaged over both runs:
+  SADA 31.2 -> 30.4, Egyptian 27.7 -> 27.9 (no change within the noise), UAE 17.8 -> 19.6 (+1.8 in both
+  runs: the one consistent cost).
+- Offline decoding (Section 5, one pass per utterance) is unchanged by the fast decoder, so the UAE cost
+  comes from the shorter step and window, not from the attention or encoder changes.
+- A 12 s window with the 0.4 s step (run 1 session) did not recover UAE CER (20.0) and was slower
+  (delay 1.45 / 2.27 / 1.55 s), so the 8 s window was kept.
