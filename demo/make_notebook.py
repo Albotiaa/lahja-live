@@ -69,6 +69,7 @@ import librosa
 from rapidfuzz.distance import Levenshtein
 from datasets import load_dataset, Audio
 from transformers import GenerationConfig, WhisperForConditionalGeneration, WhisperProcessor
+from transformers.models.whisper.generation_whisper import _dynamic_time_warping, _median_filter
 
 from transformers.utils import logging as hf_logging
 hf_logging.set_verbosity_error()   # keep the notebook output readable
@@ -128,7 +129,7 @@ processor = WhisperProcessor.from_pretrained(STOCK)
 gen_config = GenerationConfig.from_pretrained(STOCK)  # same alignment heads; the dialect copy stores eos as a list
 
 def load(model_id):
-    model = WhisperForConditionalGeneration.from_pretrained(model_id, dtype=DTYPE).to(DEVICE).eval()
+    model = WhisperForConditionalGeneration.from_pretrained(model_id, dtype=DTYPE, attn_implementation="eager").to(DEVICE).eval()
     model.generation_config = gen_config
     return model
 
@@ -143,6 +144,10 @@ Lahja Live needs every word with its start and end time, because the streaming p
 words. Whisper sometimes loops ("ال ال ال ..."); on the Gulf test set these loops caused 17% of all
 character errors. The loop guard cuts any 1- to 4-word phrase repeated more than 3 times in a row
 down to 3 copies (people repeat a word two or three times, practically never four).
+
+Word times come from Whisper's own alignment heads: after the text is decoded, one more forward
+pass reads their cross-attention, and dynamic time warping maps each token to the audio frame it
+attends to (20 ms frames), the method of openai/whisper.
 """)
 code("""
 @dataclass
@@ -171,15 +176,33 @@ def collapse_loops(words, max_repeats=3, max_n=4):
         i += 1
     return [w for w, k in zip(words, keep) if k]
 
+PROMPT = processor.tokenizer.convert_tokens_to_ids(
+    ["<|startoftranscript|>", "<|ar|>", "<|transcribe|>", "<|notimestamps|>"])
+EOT = processor.tokenizer.eos_token_id
+
+@torch.no_grad()
+def token_times(model, feats, ids, n_frames):
+    # word times from the cross-attention of the alignment heads, aligned with dynamic time warping
+    # (as in openai/whisper). One extra forward pass over the finished text: on recent transformers
+    # this is several times faster than generate(return_token_timestamps=True).
+    att = model(input_features=feats, decoder_input_ids=torch.tensor([ids[:-1]], device=DEVICE),
+                output_attentions=True).cross_attentions
+    w = torch.stack([att[l][0, h] for l, h in gen_config.alignment_heads])[:, :, : n_frames // 2].float()
+    w = (w - w.mean(dim=-2, keepdim=True)) / w.std(dim=-2, keepdim=True)
+    w = _median_filter(w, 7).mean(dim=0)
+    rows, cols = _dynamic_time_warping(-w.cpu().double().numpy())
+    jumps = np.pad(np.diff(rows), (1, 0), constant_values=1).astype(bool)
+    return [0.0] + (cols[jumps] * 0.02).tolist()   # one time per token; encoder frames are 20 ms
+
 @torch.no_grad()
 def decode_words(audio: np.ndarray, which="dialect", offset=0.0):
-    # one greedy pass; word times come from cross-attention of the alignment heads (DTW)
+    # one greedy pass, then a time for every word
     inp = processor(audio.astype(np.float32), sampling_rate=SR, return_tensors="pt", return_attention_mask=True)
-    out = models[which].generate(inp.input_features.to(DEVICE, DTYPE), attention_mask=inp.attention_mask.to(DEVICE),
-                                 language="ar", task="transcribe", num_beams=1, max_new_tokens=200,
-                                 return_token_timestamps=True, return_dict_in_generate=True)
-    ids = out["sequences"][0].tolist()
-    times = out["token_timestamps"][0].tolist()
+    feats = inp.input_features.to(DEVICE, DTYPE)
+    out = models[which].generate(feats, attention_mask=inp.attention_mask.to(DEVICE),
+                                 language="ar", task="transcribe", num_beams=1, max_new_tokens=200)
+    ids = PROMPT + [i for i in out[0].tolist() if i < EOT] + [EOT]
+    times = token_times(models[which], feats, ids, int(inp.attention_mask.sum()))
     pieces = processor.tokenizer.convert_ids_to_tokens(ids)
     words, group = [], []   # group = (token id, time) of the word being built
     dur = len(audio) / SR   # Whisper pads to 30 s: keep times inside the real audio
@@ -192,7 +215,7 @@ def decode_words(audio: np.ndarray, which="dialect", offset=0.0):
                 words.append(Word(text, offset + start, offset + end))
             group.clear()
     for k, (i, piece) in enumerate(zip(ids, pieces)):
-        if i >= processor.tokenizer.eos_token_id:   # special tokens (start, language, task, end)
+        if i >= EOT:                                 # special tokens (start, language, task, end)
             close(times[k]); continue
         if piece.startswith("Ġ"):                   # byte-level BPE marks a leading space with Ġ
             close(times[k])
