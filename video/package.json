@@ -29,8 +29,9 @@
     "build": "remotion bundle",
     "upgrade": "remotion upgrade",
     "lint": "eslint src && tsc",
-    "sound": "./scripts/master.sh",
-    "render": "remotion render LahjaLiveOpener out/lahja-live-opener.mp4 --crf=16 --audio-bitrate=320k"
+    "sound": "npm run assets && ./scripts/master.sh",
+    "render": "remotion render LahjaLiveOpener out/lahja-live-opener.mp4 --crf=16 --audio-bitrate=320k",
+    "assets": "cp ../site/live.mp4 public/live.mp4"
   },
   "allowScripts": {
     "esbuild": false

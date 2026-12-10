@@ -3,8 +3,8 @@
 A 40-second motion piece that opens the presentation (slide 0). It is built in code with
 [Remotion](https://www.remotion.dev): no stock footage, no music library, no AI video.
 
-- **Footage:** the @talal_sam TikTok LIVE test recording (`public/live.mp4`, the same clip as
-  `site/live.mp4`), shown with the permission he gave.
+- **Footage:** the @talal_sam TikTok LIVE test recording (`site/live.mp4`, copied into
+  `public/` by `npm run assets`), shown with the permission he gave.
 - **Captions in the phone:** Lahja Live's real output for that clip (`src/captions.json`,
   copied from `site/live-captions.json`), shown at the moment each word was produced.
 - **Numbers:** the report's figures. Gulf CER 41.5 → 22.3%, 1.1% of words rewritten, and the
@@ -18,7 +18,7 @@ A 40-second motion piece that opens the presentation (slide 0). It is built in c
 
 ```sh
 npm i
-npm run sound    # writes public/soundtrack.wav
+npm run sound    # copies the clip into public/ and writes public/soundtrack.wav
 npm run render   # writes out/lahja-live-opener.mp4
 ```
 
