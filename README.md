@@ -24,6 +24,7 @@ evaluation behind its results.
 | Demo recording (annotated, a held-out TikTok LIVE test stream) | [`site/demo-test-stream.mp4`](site/demo-test-stream.mp4) |
 | Demo script for the presentation | [`MANUAL.md`](MANUAL.md) |
 | Results tables | [`results/tables/`](results/tables/) |
+| Faster live decoding on the Colab T4 (after the evaluation freeze): caption delay 3.0-3.7 s to 1.0-1.2 s | [`results/tables/speedup_t4.md`](results/tables/speedup_t4.md) |
 
 ## Run it
 

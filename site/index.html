@@ -138,6 +138,7 @@ footer{border-top:1px solid var(--line);padding:32px 0 48px;font-size:14px;color
   </table>
   </div>
   <p class="note">Offline, one pass per utterance. CER pooled over each set after the same text normalisation for both systems.</p>
+  <p class="note">After the evaluation was frozen, decoding in the Colab demo was made faster (one encoder run per pass, fused attention, a pass every 0.4 s over at most 8 s of audio). On a free T4 the median caption delay fell from 3.0–3.7 s to 1.0–1.2 s, with no rise in rewritten words; streamed CER rose about 1.8 points on Casablanca UAE. <a href="https://github.com/Albotiaa/lahja-live/blob/main/results/tables/speedup_t4.md">Measurements</a>.</p>
 </section>
 
 <section>
@@ -155,7 +156,7 @@ footer{border-top:1px solid var(--line);padding:32px 0 48px;font-size:14px;color
   <h2>Demo</h2>
   <p class="sub">The course notebook runs the system on a free Colab T4 and opens a web demo: speak into the microphone, play a held-out sample or upload a clip. <a href="https://colab.research.google.com/github/Albotiaa/lahja-live/blob/main/demo/Lahja_Live_Colab.ipynb">Open it in Colab</a>, choose a T4 GPU and run all cells.</p>
   <div class="demo"><video src="demo-test-stream.mp4" poster="demo-test-stream.jpg" controls muted playsinline preload="metadata" aria-label="Annotated recording: the web demo captions 40 seconds of a recorded TikTok LIVE by @talal_sam, then compares the result with stock Whisper"></video></div>
-  <p class="sub">Recorded on the Colab T4 demo with a held-out test stream (@talal_sam, Gulf Arabic): 63 words committed, 2.5 s median caption delay, 1.6% of shown words rewritten.</p>
+  <p class="sub">Recorded on the Colab T4 demo with a held-out test stream (@talal_sam, Gulf Arabic), before the speed-up (1.0 s step): 63 words committed, 2.5 s median caption delay, 1.6% of shown words rewritten.</p>
 </section>
 
 <footer><a href="https://github.com/Albotiaa/lahja-live">github.com/Albotiaa/lahja-live</a> · Lahja Live · AIN4312, Bahçeşehir University · Whisper large-v3-turbo fine-tuned on Arabic dialects, LocalAgreement-2 commit policy</footer>

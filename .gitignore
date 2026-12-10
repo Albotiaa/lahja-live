@@ -40,3 +40,4 @@ dist/
 
 # Project page videos (small, public, consented)
 !site/*.mp4
+report/backup-submission-v1/

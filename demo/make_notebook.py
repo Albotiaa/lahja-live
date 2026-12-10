@@ -60,6 +60,7 @@ code("""
 code("""
 import io, os, re, time, unicodedata, warnings
 from collections import deque
+from contextlib import contextmanager
 from dataclasses import dataclass
 
 import numpy as np
@@ -69,6 +70,7 @@ import librosa
 from rapidfuzz.distance import Levenshtein
 from datasets import load_dataset, Audio
 from transformers import GenerationConfig, WhisperForConditionalGeneration, WhisperProcessor
+from transformers.modeling_outputs import BaseModelOutput
 from transformers.models.whisper.generation_whisper import _dynamic_time_warping, _median_filter
 
 from transformers.utils import logging as hf_logging
@@ -129,7 +131,7 @@ processor = WhisperProcessor.from_pretrained(STOCK)
 gen_config = GenerationConfig.from_pretrained(STOCK)  # same alignment heads; the dialect copy stores eos as a list
 
 def load(model_id):
-    model = WhisperForConditionalGeneration.from_pretrained(model_id, dtype=DTYPE, attn_implementation="eager").to(DEVICE).eval()
+    model = WhisperForConditionalGeneration.from_pretrained(model_id, dtype=DTYPE, attn_implementation="sdpa").to(DEVICE).eval()
     model.generation_config = gen_config
     return model
 
@@ -148,6 +150,10 @@ down to 3 copies (people repeat a word two or three times, practically never fou
 Word times come from Whisper's own alignment heads: after the text is decoded, one more forward
 pass reads their cross-attention, and dynamic time warping maps each token to the audio frame it
 attends to (20 ms frames), the method of openai/whisper.
+
+To keep each pass short, the audio encoder runs once and both steps reuse its output, and decoding
+uses PyTorch's fused (SDPA) attention. Only the timing pass switches to plain attention, because
+the fused kernels do not return the attention weights it reads.
 """)
 code("""
 @dataclass
@@ -180,13 +186,26 @@ PROMPT = processor.tokenizer.convert_tokens_to_ids(
     ["<|startoftranscript|>", "<|ar|>", "<|transcribe|>", "<|notimestamps|>"])
 EOT = processor.tokenizer.eos_token_id
 
+FAST = True   # False = the submitted decoder (plain attention, encoder run twice), kept for comparison
+
+@contextmanager
+def attention(model, impl):
+    # switch the attention kernels for one block of code
+    old = model.config._attn_implementation
+    model.config._attn_implementation = impl
+    try:
+        yield
+    finally:
+        model.config._attn_implementation = old
+
 @torch.no_grad()
-def token_times(model, feats, ids, n_frames):
+def token_times(model, enc, ids, n_frames):
     # word times from the cross-attention of the alignment heads, aligned with dynamic time warping
-    # (as in openai/whisper). One extra forward pass over the finished text: on recent transformers
-    # this is several times faster than generate(return_token_timestamps=True).
-    att = model(input_features=feats, decoder_input_ids=torch.tensor([ids[:-1]], device=DEVICE),
-                output_attentions=True).cross_attentions
+    # (as in openai/whisper). One extra decoder pass over the finished text, reusing the encoder
+    # output: on recent transformers this is several times faster than return_token_timestamps=True.
+    with attention(model, "eager"):   # SDPA returns no attention weights
+        att = model(encoder_outputs=(enc,), decoder_input_ids=torch.tensor([ids[:-1]], device=DEVICE),
+                    output_attentions=True, use_cache=False).cross_attentions
     w = torch.stack([att[l][0, h] for l, h in gen_config.alignment_heads])[:, :, : n_frames // 2].float()
     w = (w - w.mean(dim=-2, keepdim=True)) / w.std(dim=-2, keepdim=True)
     w = _median_filter(w, 7).mean(dim=0)
@@ -195,14 +214,22 @@ def token_times(model, feats, ids, n_frames):
     return [0.0] + (cols[jumps] * 0.02).tolist()   # one time per token; encoder frames are 20 ms
 
 @torch.no_grad()
-def decode_words(audio: np.ndarray, which="dialect", offset=0.0):
+def decode_words(audio: np.ndarray, which="dialect", offset=0.0, fast=None):
     # one greedy pass, then a time for every word
+    fast = FAST if fast is None else fast
+    model = models[which]
     inp = processor(audio.astype(np.float32), sampling_rate=SR, return_tensors="pt", return_attention_mask=True)
     feats = inp.input_features.to(DEVICE, DTYPE)
-    out = models[which].generate(feats, attention_mask=inp.attention_mask.to(DEVICE),
-                                 language="ar", task="transcribe", num_beams=1, max_new_tokens=200)
+    settings = dict(language="ar", task="transcribe", num_beams=1, max_new_tokens=200)
+    if fast:   # encoder once, shared by decoding and timing; fused attention while decoding
+        enc = model.get_encoder()(feats).last_hidden_state
+        out = model.generate(encoder_outputs=BaseModelOutput(last_hidden_state=enc), **settings)
+    else:      # the submitted version: plain attention, and the timing pass ran the encoder again
+        with attention(model, "eager"):
+            out = model.generate(feats, attention_mask=inp.attention_mask.to(DEVICE), **settings)
+            enc = model.get_encoder()(feats).last_hidden_state
     ids = PROMPT + [i for i in out[0].tolist() if i < EOT] + [EOT]
-    times = token_times(models[which], feats, ids, int(inp.attention_mask.sum()))
+    times = token_times(model, enc, ids, int(inp.attention_mask.sum()))
     pieces = processor.tokenizer.convert_ids_to_tokens(ids)
     words, group = [], []   # group = (token id, time) of the word being built
     dur = len(audio) / SR   # Whisper pads to 30 s: keep times inside the real audio
@@ -286,7 +313,7 @@ quick
 md("""
 ## 6. Streaming: drafts and committed words
 
-On a live stream we cannot wait for the speaker to finish. Every *step* (1 s here) the audio
+On a live stream we cannot wait for the speaker to finish. Every *step* (0.4 s here) the audio
 buffer grows and is decoded again. The newest words often change between passes, so the
 **LocalAgreement-2** rule (Macháček et al., 2023) only *commits* a word once two consecutive
 passes agree on it; the remaining words are *drafts* (60% opacity on the overlay).
@@ -296,7 +323,7 @@ that later change were seen in a single pass, so this keeps changing words off t
     committed ← committed + LCP(previous pass, current pass)     (beyond what is already committed)
     drafts    = rest of the current pass
 
-Committed words never change on screen. When the buffer grows past 15 s it is cut at the end of
+Committed words never change on screen. When the buffer grows past 8 s it is cut at the end of
 the last committed word, so each decoding pass stays short.
 
 `LiveSession` holds one stream: `push(chunk)` adds audio and runs one pass, `finish()` commits the
@@ -354,11 +381,14 @@ def stable(drafts, prev_keys):
         shown.append(w)
     return shown, keys
 
+STEP_S, MAX_BUFFER_S = 0.4, 8.0   # a pass every 0.4 s over at most 8 s (submitted version: 1.0 s, 15 s)
+
 class LiveSession:
     # One live stream. Audio arrives in chunks; every chunk triggers one decoding pass.
     # The replay below and the microphone in the demo (Section 8) both use this class.
-    def __init__(self, which="dialect", max_buffer_s=15.0):
-        self.which, self.max_buffer_s = which, max_buffer_s
+    def __init__(self, which="dialect", max_buffer_s=MAX_BUFFER_S, fast=None):
+        self.which, self.max_buffer_s, self.fast = which, max_buffer_s, fast
+        self.decode_times = []                   # seconds per decoding pass
         self.policy, self.prev_keys = LocalAgreement(), []
         self.buf, self.buf_start, self.received = np.zeros(0, np.float32), 0, 0  # in samples
         self.offset, self.log, self.chunks = 0.0, [], []
@@ -376,12 +406,14 @@ class LiveSession:
         self.buf = np.concatenate([self.buf, chunk])
         self.received += len(chunk)
         t0 = time.time()
-        hyp = decode_words(self.buf, self.which, self.offset)
+        hyp = decode_words(self.buf, self.which, self.offset, self.fast)
         newly, drafts = self.policy.update(hyp)
         drafts, self.prev_keys = stable(drafts, self.prev_keys)
         committed = list(self.policy.committed)
-        self._track(committed, drafts, time.time() - t0)
-        self.log.append({"audio_s": round(self.now, 1), "decode_s": round(time.time() - t0, 2),
+        decode_s = time.time() - t0
+        self.decode_times.append(decode_s)
+        self._track(committed, drafts, decode_s)
+        self.log.append({"audio_s": round(self.now, 1), "decode_s": round(decode_s, 2),
                          "committed": " ".join(w.text for w in committed),
                          "drafts": " ".join(w.text for w in drafts)})
         if len(self.buf) / SR > self.max_buffer_s:
@@ -397,7 +429,7 @@ class LiveSession:
     def finish(self):
         # the stream ended: decode what is left once and commit all of it
         t0 = time.time()
-        self.policy.flush(decode_words(self.buf, self.which, self.offset))
+        self.policy.flush(decode_words(self.buf, self.which, self.offset, self.fast))
         self._track(list(self.policy.committed), [], time.time() - t0)
         return list(self.policy.committed)
 
@@ -413,19 +445,23 @@ class LiveSession:
         self.tail, self.n_committed = [for_scoring(w.text) for w in drafts], len(committed)
 
     def stats(self):
-        d = sorted(self.delays)
+        d, t = sorted(self.delays), sorted(self.decode_times)
         return {"delay": d[len(d) // 2] if d else None, "committed": len(self.policy.committed),
-                "rewrites": 100 * self.retracted / max(1, self.appeared)}
+                "rewrites": 100 * self.retracted / max(1, self.appeared),
+                "decode": t[len(t) // 2] if t else None}
 
     def audio(self):
         return np.concatenate(self.chunks) if self.chunks else np.zeros(0, np.float32)
 
-def replay(audio, step_s=1.0, on_update=None, session=None):
-    # Feed `audio` to a session in step_s chunks, as if it arrived live.
+def replay(audio, step_s=STEP_S, on_update=None, session=None):
+    # Feed `audio` to a session as if it arrived live: a pass every step_s seconds, or, when a pass
+    # took longer than that, right after it, over all the audio that arrived in the meantime.
     s = session or LiveSession()
-    step = int(step_s * SR)
-    for i in range(0, len(audio), step):
-        committed, drafts = s.push(audio[i:i + step])
+    i = 0
+    while i < len(audio):
+        n = int(max(step_s, s.decode_times[-1] if s.decode_times else 0.0) * SR)
+        committed, drafts = s.push(audio[i:i + n])
+        i += n
         if on_update:
             on_update(committed, drafts, s.now)
     s.finish()
@@ -433,7 +469,7 @@ def replay(audio, step_s=1.0, on_update=None, session=None):
         on_update(list(s.policy.committed), [], s.now)
     return s
 
-def stream(audio, step_s=1.0):
+def stream(audio, step_s=STEP_S):
     # Returns the committed words and a log of every pass.
     s = replay(audio, step_s)
     return s.policy.committed, s.log
@@ -470,6 +506,38 @@ pd.DataFrame(rows)
 """)
 
 md("""
+**Speed.** The caption delay is the time from the end of a spoken word to its first appearance on
+screen, including the time of the pass that found it. It is roughly 1.5 steps plus one pass: a word
+waits half a step for the next pass, and a stable draft needs a second pass. The submitted version
+decoded every 1.0 s over up to 15 s of audio, with plain attention and the encoder run twice. The fast
+version decodes every 0.4 s over up to 8 s, with one encoder run and fused attention. Both run below on
+the same audio: the twenty clips of each set from Section 5 back to back, one to two minutes of speech, replayed
+in real time (a pass slower than the step delays the next one, so no queueing is hidden).
+""")
+code("""
+def long_stream(utts, gap_s=0.5):
+    gap = np.zeros(int(gap_s * SR), np.float32)
+    return np.concatenate([np.concatenate([y, gap]) for y, _ in utts]), " ".join(ref for _, ref in utts)
+
+VERSIONS = {"submitted": dict(step_s=1.0, max_buffer_s=15.0, fast=False),
+            "fast":      dict(step_s=STEP_S, max_buffer_s=MAX_BUFFER_S, fast=True)}
+rows = []
+for name, utts in samples.items():
+    y, ref = long_stream(utts)
+    for version, v in VERSIONS.items():
+        s = replay(y, v["step_s"], session=LiveSession(max_buffer_s=v["max_buffer_s"], fast=v["fast"]))
+        st = s.stats()
+        rows.append({"set": name, "version": version, "audio s": round(len(y) / SR),
+                     "caption delay s": round(st["delay"], 2), "decode s": round(st["decode"], 2),
+                     "streamed CER %": round(100 * pooled_cer([ref], [" ".join(w.text for w in s.policy.committed)]), 1),
+                     "rewritten words %": round(st["rewrites"], 1)})
+speed = pd.DataFrame(rows)
+ratio = speed.pivot(index="set", columns="version", values="caption delay s")
+print("caption delay, submitted / fast:", (ratio["submitted"] / ratio["fast"]).round(2).to_dict())
+speed
+""")
+
+md("""
 ## 7. Results of the full evaluation (project laptop)
 
 The complete system (Silero VAD, LocalAgreement-2 with stable drafts, loop guard, cleaner, WebSocket
@@ -497,7 +565,7 @@ md("""
 
 A small web app with a share link. Three ways to feed it Arabic speech:
 
-* **Microphone**: speak, and the audio streams to the GPU one second at a time through `LiveSession`.
+* **Microphone**: speak, and the audio streams to the GPU in 0.4 s chunks through `LiveSession`.
 * **Sample**: a clip from the test sets above, replayed at live speed.
 * **Upload**: your own clip (up to 90 s), replayed at live speed.
 
@@ -732,7 +800,7 @@ def mic_start():
     return stage_html(source="Microphone", live=True), LiveSession(), None
 
 def mic_chunk(chunk, s):
-    # every chunk the browser sends (about 1 s of audio) is one decoding pass
+    # every chunk the browser sends (STEP_S of audio) is one decoding pass
     if chunk is None or s is None:
         return gr.skip(), s
     committed, drafts = s.push(to_16k(chunk))
@@ -788,7 +856,7 @@ with gr.Blocks(title="Lahja Live") as app:
         button.click(play_sample(label), None, [stage, clip], show_progress="hidden")
     upload.upload(play_upload, upload, [stage, clip], show_progress="hidden")
     mic.start_recording(mic_start, None, [stage, session, clip])
-    mic.stream(mic_chunk, [mic, session], [stage, session], stream_every=1.0, time_limit=120,
+    mic.stream(mic_chunk, [mic, session], [stage, session], stream_every=STEP_S, time_limit=120,
                show_progress="hidden", concurrency_limit=1)
     mic.stop_recording(mic_stop, session, [stage, clip])
     run_compare.click(compare, clip, compared)
@@ -803,7 +871,8 @@ md("""
 
 * **Worked:** the dialect fine-tune roughly halves the Gulf error rate of the stock model (SADA 41.5% → 22.3%)
   and keeps MSA near 3%. LocalAgreement-2 keeps rewrites near 1%, far below the 5% target, and the streamed
-  text costs at most 4 CER points against decoding each utterance whole.
+  text costs at most 4 CER points against decoding each utterance whole. On the T4, a shorter step, an 8 s
+  window and one encoder run per pass cut the caption delay by 2.2–3x (about 3–3.7 s to 1.2–1.6 s, Section 6).
 * **Did not work:** the 15% CER target holds only for MSA; Gulf and Egyptian stay around 20%. The p95 draft
   latency (2.4–3.6 s on the laptop) misses the 2.5 s target on Gulf and Egyptian, and the non-speech test still
   produced 6 phantom captions in an hour (target ≤ 1).
