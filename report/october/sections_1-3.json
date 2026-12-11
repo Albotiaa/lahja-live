@@ -1,0 +1,4042 @@
+[
+ {
+  "kind": "h1",
+  "text": "1. OVERVIEW"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Arab creators stream to Arab audiences on TikTok LIVE every day, and most of those viewers watch on a phone, often with the sound off. TikTok generates automatic captions for uploaded videos but not for LIVE broadcasts [1], so a muted viewer who lands on an Arabic stream sees someone talking, cannot follow, and scrolls on. Open speech recognition models such as Whisper [2] can transcribe Arabic, but they were designed for finished recordings cut into 30-second windows, they are much weaker on Gulf and Egyptian speech than on Modern Standard Arabic (MSA), and they sometimes produce text that nobody said.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "This project designs and evaluates Lahja Live (لهجة, \"dialect\"), a live captioning service for Arabic TikTok LIVE streams. The streamer opens a web dashboard and adds one overlay link to TikTok LIVE Studio or OBS. The microphone audio is sent to a cloud GPU running Whisper large-v3-turbo, adapted to Gulf, Egyptian and MSA speech, behind a streaming layer that turns the batch model into a word-by-word caption stream. A caption cleaner removes invented text and fixes the order of Arabic and English words, and the overlay draws one or two lines of large right-to-left text in a part of the 9:16 frame that TikTok's comments and buttons do not cover. The system is evaluated on recorded TikTok LIVE streams replayed through the pipeline at normal speed. No live audience or user study is involved.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h2",
+  "text": "1.1. Identification of the need"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Watching video with the sound off is ordinary behaviour on phones. In a 2019 survey of 5,616 US consumers by Verizon Media and Publicis Media, 69% said they watch video with the sound off in public places, and 80% said they are more likely to finish a video when captions are available [3]. The survey covered recorded video in the United States, so it does not prove that Arab viewers of live streams behave the same way. Testing that assumption is outside the scope of this project, which instead takes the absence of any caption option as the starting point.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "That absence is real. TikTok captions uploaded videos automatically but generates no real-time captions for LIVE [1], and viewers cannot add captions inside the app. Any caption therefore has to be part of the video picture before the stream reaches TikTok. The gap is not unique to TikTok: YouTube auto-captions Arabic uploads, but its automatic captions for live streams are available in English only [4].",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "The audience is large. A TikTok and Kearney report values the livestreaming market in the Middle East and North Africa (MENA) at USD 8.1 billion, projects USD 17.8 billion by 2030, and counts more than 10 million people in the region who have gone live at least once [5]. TikTok's advertising audience aged 18 and over was about 38.6 million in Saudi Arabia, 48.8 million in Egypt and 12.5 million in the United Arab Emirates in late 2025 [6]- [8]. These are ad-reach estimates rather than user counts (the source itself notes that the Saudi and Emirati figures exceed the adult population), but they place Gulf and Egyptian speakers among TikTok's largest Arabic-speaking audiences, which is why the project starts with those two dialect groups plus MSA.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Three groups of viewers lose out. The largest is the muted scroller, who swipes through the LIVE feed on a bus or at work and leaves a stream within seconds if it cannot be followed. Deaf and hard-of-hearing viewers are shut out of Arabic live content altogether, even though captions for live audio are a Level AA requirement in WCAG 2.1 (success criterion 1.2.4) [9]. The third group is the viewer who speaks a different dialect, for example a Moroccan following a fast Saudi streamer, who reads Arabic comfortably but misses dialect words by ear. Streamers are the customers, because only the streamer can put captions into the stream.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Caption tools for TikTok LIVE exist, but they rely on general multilingual models with no published accuracy per Arabic dialect, need a plugin and spare computing power on the streamer's PC, or run as a viewer-side app that only the person who installs it can see (Table 3 in Section 1.3.2). Dialect accuracy needs specific attention: off-the-shelf Whisper models that do well on MSA can exceed 100% word error rate (WER) on Gulf speech, because they loop or invent text [10]-[12]. There is therefore an engineering need for a captioning service that fits the way Arab creators already stream to TikTok LIVE, writes Gulf, Egyptian and MSA speech as it was spoken within a delay a reader can follow, keeps invented text off the screen during silence, music and game audio, and lays out right-to-left captions legibly on a phone.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h2",
+  "text": "1.2. Definition of the problem"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "The engineering problem is to turn a continuous 16 kHz mono microphone stream, in which a streamer speaks Gulf, Egyptian or MSA Arabic with occasional English words, into a stream of Arabic caption words shown on a transparent 9:16 overlay, within the latency, accuracy, stability and hallucination limits given in Section 1.2.2. Four technical difficulties are coupled:",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "li",
+  "runs": [
+   [
+    "1. ",
+    false,
+    false,
+    false
+   ],
+   [
+    "Streaming a batch model.",
+    true,
+    false,
+    false
+   ],
+   [
+    " Whisper encodes 30-second windows and was trained on complete utterances [2]. Captions must appear while the speaker is still talking, so the system has to decode partial audio repeatedly and decide when a word is stable enough to show without rewriting it later.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "li",
+  "runs": [
+   [
+    "2. ",
+    false,
+    false,
+    false
+   ],
+   [
+    "Dialect accuracy and code-switching.",
+    true,
+    false,
+    false
+   ],
+   [
+    " Stock Whisper performs far worse on Gulf and Egyptian speech than on MSA [10], [11], tends to rewrite dialect words in MSA form, and must keep English terms such as game names in Latin script.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "li",
+  "runs": [
+   [
+    "3. ",
+    false,
+    false,
+    false
+   ],
+   [
+    "Hallucination.",
+    true,
+    false,
+    false
+   ],
+   [
+    " Whisper produces fluent text on silence and non-speech audio [13], [14]. On a gaming or music stream that text would appear on screen as if the streamer had said it.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "li",
+  "runs": [
+   [
+    "4. ",
+    false,
+    false,
+    false
+   ],
+   [
+    "Display.",
+    true,
+    false,
+    false
+   ],
+   [
+    " Arabic captions run right to left, mix with left-to-right English, must stay readable on a small screen and must avoid the regions TikTok covers with comments and buttons, while TikTok offers no caption interface to integrate with.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h3",
+  "text": "1.2.1. Functional requirements"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "FR-01 (Audio capture):",
+    true,
+    false,
+    false
+   ],
+   [
+    " The dashboard shall capture the streamer's microphone in the browser and send 16 kHz mono PCM audio to the server over a WebSocket connection.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "FR-02 (Speech segmentation):",
+    true,
+    false,
+    false
+   ],
+   [
+    " The server shall separate speech from non-speech with a voice activity detector (VAD) and pass only speech, cut at pauses, to the recogniser.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "FR-03 (Streaming decoding):",
+    true,
+    false,
+    false
+   ],
+   [
+    " The recogniser shall re-decode a rolling window of recent speech at a fixed interval (0.5 s in the baseline configuration) and mark each output word as a draft, which may still change, or as committed, which will not. In the baseline, a word is committed once two consecutive passes agree on it (the LocalAgreement-2 policy [15]); an attention-guided policy [16], [17] is implemented as the low-latency alternative.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "FR-04 (Dialect model):",
+    true,
+    false,
+    false
+   ],
+   [
+    " One Whisper large-v3-turbo checkpoint adapted to Gulf, Egyptian and MSA speech shall serve all three varieties without a dialect selector. The decoding language shall be fixed to Arabic so the model never switches to translating into English, and English words shall stay in Latin script.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "FR-05 (Vocabulary prompt):",
+    true,
+    false,
+    false
+   ],
+   [
+    " The streamer shall be able to enter a vocabulary list (their name, game titles, community slang), which is passed to the decoder as a prompt within Whisper's limit of about 224 prompt tokens [18].",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "FR-06 (Caption cleaning):",
+    true,
+    false,
+    false
+   ],
+   [
+    " Before display, the system shall drop words below a confidence threshold, remove phrases on a block-list of known hallucinations, normalise spelling, wrap Latin-script runs in Unicode bidirectional isolates [19], and mask profanity when the streamer enables it.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "FR-07 (Overlay):",
+    true,
+    false,
+    false
+   ],
+   [
+    " The system shall push draft and committed words to every overlay page subscribed to the stream and render at most two lines of right-to-left text, with drafts in a lighter tone, clearing the lines after 3 s without speech.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "FR-08 (Dashboard):",
+    true,
+    false,
+    false
+   ],
+   [
+    " The dashboard shall let the streamer start and stop captions, watch a 9:16 preview, choose one of four caption style presets with size and position controls, enter the vocabulary list, and copy the overlay link. Style changes shall reach the overlay without reloading it.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h3",
+  "text": "1.2.2. Performance requirements"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "All performance targets are measured on recorded TikTok LIVE streams replayed through the complete pipeline at real-time speed, so the timing behaves as in a live stream without involving an audience. Table 1 lists the targets and the measurement for each.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "caption",
+  "text": "Table 1. Performance requirements and how they are measured."
+ },
+ {
+  "kind": "table",
+  "rows": [
+   [
+    {
+     "t": "ID",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Requirement",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Target",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Measurement",
+     "fill": "E8EBF1",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "PR-01 Draft latency",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Time from the end of a spoken word to its first appearance on the overlay",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "≤ 1.5 s median; ≤ 2.5 s 95th percentile",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Word end times from forced alignment of the reference transcript, compared with display times logged by the overlay page",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "PR-02 Commit latency",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Time from the end of a spoken word to its committed display",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "≤ 3.0 s median",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "As PR-01",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "PR-03 Accuracy",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Character error rate (CER) of committed captions, after normalisation (diacritics removed; alef, alef maqsura and ta marbuta forms unified; Latin words kept)",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "≤ 15% on each of the Gulf, Egyptian and MSA test sets",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Against reference transcripts corrected by native speakers",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "PR-04 Stability",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Share of displayed words that change after appearing",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "≤ 5%",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Pipeline logs",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "PR-05 Hallucination",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Captions displayed during non-speech audio",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "≤ 1 per hour",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "One hour of recorded silence, music and game audio with no speech",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "PR-06 Capacity",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Streams served by one NVIDIA L4 GPU while meeting PR-01",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "≥ 4 concurrent streams",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Four or more recordings replayed in parallel",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "PR-07 Control",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Time for a dashboard style change to reach the overlay",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "≤ 1 s",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Timestamps logged at the dashboard and the overlay",
+     "fill": null,
+     "b": false
+    }
+   ]
+  ],
+  "page": 10
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "The latency targets are tight on purpose. Ofcom's guideline for UK live subtitles is a delay of no more than 3 s [20], while measured broadcast subtitles had a median delay of 5.8 s [21], and live captions on Spanish-language US newscasts averaged 8.2 s [22]. Published Whisper streaming systems report 1.65 to 3.4 s with the LocalAgreement policy [15], [23], [24]. A 1.5 s median for drafts is therefore a stretch target, while the 3 s commit target matches the broadcast guideline. The accuracy target is also demanding: zero-shot large-v3-turbo scores 37.7% CER on the Saudi SADA test set [25], and the best system in the NADI 2025 shared task averaged 12.2% CER across eight dialects [26]. CER is the main metric instead of WER because Arabic attaches clitics to words and spelling varies between writers; on Arabic-English code-switched speech, CER after normalisation correlates with human judgement at 0.80, against 0.55 to 0.59 for WER [27]. PR-06 follows from the unit cost in Section 1.2.3.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h3",
+  "text": "1.2.3. Constraints"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Technical constraints.",
+    true,
+    false,
+    false
+   ],
+   [
+    " One developer builds the system. Development and model experiments run on a MacBook Pro M4 Pro with 24 GB of unified memory; the evaluation and demonstration run on a rented NVIDIA L4 GPU with 24 GB of memory [28]. This limits the recogniser to Whisper large-v3-turbo, which has 809 million parameters and 4 decoder layers instead of the 32 in large-v3 [29], [30], run with 8-bit weights through faster-whisper and CTranslate2 [31], [32]. Larger models leave no room to serve several streams on one GPU. Fine-tuning is limited to parameter-efficient methods such as LoRA [33].",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Economic constraints.",
+    true,
+    false,
+    false
+   ],
+   [
+    " The project has no budget beyond GPU rental. An L4 rents for about USD 0.59 per hour on RunPod and USD 0.80 per hour on Modal [34], [35]. At four concurrent streams that is USD 0.15 to 0.20 per streamed hour, which is where PR-06 comes from. GPU time for evaluation and the optional fine-tune is expected to cost a few tens of dollars over the semester.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Data and licensing constraints.",
+    true,
+    false,
+    false
+   ],
+   [
+    " The largest Saudi corpus, SADA, is released under CC BY-NC-SA 4.0, which allows research use but not commercial use [36]. MGB-2 and QASR require a research licence from QCRI [37], [38]. MasriSpeech is published under Apache-2.0, but its dataset card does not say where the audio came from [39]. A model trained on these sets is acceptable for a course project but would have to be retrained or licensed before any commercial use.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Platform constraints.",
+    true,
+    false,
+    false
+   ],
+   [
+    " TikTok LIVE Studio is the desktop route for adding overlays. Sources agree that it runs on Windows; macOS support is unconfirmed [40]. Going live requires at least 1,000 followers and an account holder aged 18 or over [41], and LIVE Studio has a known fault that renders link (browser) sources at zero size, for which overlay vendors recommend the OBS Virtual Camera instead [42]. Because the evaluation uses recordings, none of these limits blocks the project; they only affect a live demonstration, which can be given in OBS. The service also depends on a single platform whose rules can change.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Privacy and ethical constraints.",
+    true,
+    false,
+    false
+   ],
+   [
+    " The streamer's voice is processed on a cloud server. The design stores no audio by default and deletes transcripts after 7 days unless the streamer exports them. Test recordings come from the author's own streams, from friends' streams, and from public streams used with the creator's permission, and are not redistributed. Hallucinated captions can cause harm: Koenecke et al. found that 38% of the phrases Whisper invented contained harmful content such as violence or false claims [13], and a caption that puts a slur in a streamer's mouth could also trigger a platform strike. The caption cleaner, an optional profanity mask and a one-click caption switch on the dashboard address this.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Environmental constraints.",
+    true,
+    false,
+    false
+   ],
+   [
+    " The turbo model's smaller decoder, 8-bit weights and batching of several streams per pass reduce the GPU time needed per streamed hour, and the L4 itself is a 72 W card [28]. If fine-tuning is done, LoRA trains only small adapter matrices rather than the full model.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Social constraints.",
+    true,
+    false,
+    false
+   ],
+   [
+    " Captions make Arabic live content accessible to deaf and hard- of-hearing viewers and to speakers of other dialects. Writing dialect words as they were spoken, rather than converting them to MSA, keeps the streamer's own voice, so verbatim dialect transcription is treated as a requirement and not as an error to correct.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Time constraints.",
+    true,
+    false,
+    false
+   ],
+   [
+    " The project runs over a 12-week semester with one developer. The core pipeline has priority. Fine-tuning is a stretch goal that the evaluation does not depend on, because a community dialect checkpoint is available as a starting point [43].",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h2",
+  "text": "1.3. Conceptual solutions"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Before an architecture was chosen, a structured literature search covered five topics: streaming speech recognition with Whisper, dialectal Arabic speech recognition, adaptation of Whisper to low-resource varieties, hallucination in speech recognition, and the quality of live captions. Section 1.3.1 describes the search, Section 1.3.2 summarises what it found together with the caption products already on the market, and Section 1.3.3 compares three candidate designs.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h3",
+  "text": "1.3.1. Literature Search"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Search strategy.",
+    true,
+    false,
+    false
+   ],
+   [
+    " The main search used OpenAlex, an open scholarly index that covers IEEE Xplore, the ACM Digital Library, the ACL Anthology, the ISCA Archive (Interspeech), Springer, Elsevier and arXiv. OpenAlex was chosen because its public API accepts Boolean queries over titles and abstracts, so each count reported here can be reproduced by running the same query again. IEEE Xplore, the ACL Anthology, the ISCA Archive and arXiv were also searched by hand to retrieve full texts and to confirm venues.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Search keywords.",
+    true,
+    false,
+    false
+   ],
+   [
+    " Table 2 lists the six query strings, run on 23 October 2026 against titles and abstracts. Q1 and Q3 were split into branches because the API truncates long filters; the branches were merged and de-duplicated afterwards.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "caption",
+  "text": "Table 2. Search strings and records identified (OpenAlex, title and abstract, 23 October 2026)."
+ },
+ {
+  "kind": "table",
+  "rows": [
+   [
+    {
+     "t": "Query",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Topic",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Search string",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Records",
+     "fill": "E8EBF1",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "Q1",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Streaming ASR with Whisper",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "(streaming OR \"real-time\" OR \"low-latency\") AND \"speech recognition\" AND whisper",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "412",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Q2",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Dialectal Arabic ASR",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "arabic AND (dialect OR dialectal) AND \"speech recognition\"",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "294",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Q3",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Adapting Whisper",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "whisper AND (\"fine-tuning\" OR lora OR adaptation) AND (arabic OR \"low-resource\")",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "332",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Q4",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Hallucination",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "hallucination AND (\"speech recognition\" OR whisper)",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "322",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Q5",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Live caption quality",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "(\"live captions\" OR \"live subtitles\") AND (latency OR readability)",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "27",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Q5b",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Live caption quality",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "(\"live captioning\" OR \"real-time captioning\") AND (latency OR delay)",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "48",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Total",
+     "fill": null,
+     "b": true
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "1,435",
+     "fill": null,
+     "b": true
+    }
+   ]
+  ],
+  "page": 12
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Search period and selection criteria.",
+    true,
+    false,
+    false
+   ],
+   [
+    " Publications from 2019 to 2026 were included, which covers the move from hybrid and early end-to-end systems to large weakly supervised models. Older foundational work, such as the MGB-2 and MGB-3 corpora, entered through reference lists. A study was included if it was peer reviewed, or a preprint from an identifiable research group, and reported a quantitative result (WER, CER, latency, hallucination rate or viewer ratings) on Whisper-class models or on Gulf, Egyptian or MSA speech that bears on one of the five topics. Excluded were duplicates; dialect identification without transcription; studies of \"whispered speech\" rather than the Whisper model; hallucination in text-only language models; single-language application reports with no transferable method; work limited to child or pathological speech; deposits without peer review or unique data; and records whose abstract or full text could not be retrieved.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Screening.",
+    true,
+    false,
+    false
+   ],
+   [
+    " Figure 1 shows the flow of records. Of the 1,435 records identified, 247 were duplicates and 160 fell outside 2019 to 2026. Title screening removed 609 of the remaining 1,028, and a scope screen on title and venue removed 251 more. The abstracts, and full texts where needed, of the remaining 168 were read: 14 could not be retrieved and 41 were excluded (15 had no quantitative result, 8 were off topic on reading, 6 were applied reports without a transferable finding and 12 failed for other reasons). That left 113 studies, all listed in the screening log. The review below cites the 26 that bear most directly on the design: peer-reviewed papers or research-group preprints with results on Gulf, Egyptian or MSA speech or on Whisper-class models, and the primary papers of the datasets the project uses. A further 23 technical sources (model and dataset documentation, standards, broadcast caption studies and foundational corpora) and 21 product, platform and market sources were added outside the database search. Every screening decision is recorded per record in the screening log.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "figure",
+  "page": 14
+ },
+ {
+  "kind": "caption",
+  "text": "Figure 1. Flow of records through the literature search and screening."
+ },
+ {
+  "kind": "h3",
+  "text": "1.3.2. Literature Review and Related Work"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Theme 1: Whisper and efficient inference.",
+    true,
+    false,
+    false
+   ],
+   [
+    " Whisper is an encoder-decoder Transformer trained on 680,000 hours of weakly supervised audio that transcribes 30- second windows [2]. Large-v3-turbo cuts the decoder from 32 layers to 4, giving 809 million parameters and much faster decoding, with no published Arabic figures [29], [30]. faster-whisper on CTranslate2 reports up to four times the speed of the reference code with 8-bit weights [31], [32], and WhisperX showed that cutting audio at VAD boundaries enables batched decoding with a twelve-fold speed-up [44]. Batching and 8-bit weights matter here because the cost per streamed hour depends on how many streams share one GPU.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Theme 2: From batch transcription to streaming captions.",
+    true,
+    false,
+    false
+   ],
+   [
+    " Whisper-Streaming re-decodes a growing buffer and commits the longest prefix on which two consecutive passes agree (LocalAgreement-2), with about 3.3 s latency on English [15]. Simul-Whisper stops decoding using cross-attention and loses 1.46 WER points against offline decoding at 1 s chunks [16], and SimulStreaming, built on this attention-guided policy, reports about 1.5 s on English [17]. MFLA gives the only latency curve for large-v3-turbo: LocalAgreement at 1.65 s and 7.06% WER, wait-1 at 0.93 s and 7.59% [23]. SWIM batched five streams through one Whisper instance at about 2.4 s [24]. Committed words therefore land 1.5 to 3.5 s behind speech; drafts under 1.5 s need short intervals, cuts at pauses and a warm model. Lahja Live uses LocalAgreement-2 as the baseline and evaluates the attention-guided policy as the low-latency option.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Theme 3: Dialectal Arabic speech recognition.",
+    true,
+    false,
+    false
+   ],
+   [
+    " Arabic speech recognition grew around broadcast news: MGB-2 provides 1,200 hours of mostly MSA Al Jazeera speech [37]. Dialect data is newer and smaller. MGB-3 released 16 hours of Egyptian YouTube speech [45], SADA about 667 hours of Saudi TV speech labelled by dialect [36], and Casablanca about 48 hours in eight dialects with code-switching marked [46]; Mixat covers Emirati-English code-switching [47], and MasriSpeech offers about 100 hours of Egyptian conversation [39]. Almost all of this is broadcast, YouTube or read speech, none of it live- stream speech with game audio and slang, which is why Lahja Live builds its own test set (Section 4).",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Error rates on dialects remain high. Whisper large-v2 reached 19.4% WER on Common Voice MSA but 43.5% (21.9% CER) on Egyptian MGB-3; full fine-tuning brought MGB-3 to 31.4% WER and 13.3% CER, and 4 hours of in-domain data already gave most of that gain [10]. Zero-shot large-v3-turbo scored 18.5% WER on MSA, 48.2% on Egyptian and 174 to 214% on Khaleeji, Hijazi and Najdi speech, where it ran on into repeated text [11], and 60.4% WER (37.7% CER) on SADA [25]. The best NADI 2025 system averaged 35.7% WER and 12.2% CER over eight dialects [26], and NVIDIA cut WER on Saudi speech from 55.1% to 30.0% by fine-tuning on 133.7 hours of SADA [48]. The community checkpoint used as this project's starting point reports 16.9% WER on Saudi and Gulf speech for its large-v3 version and 33.2% WER (12.5% CER) averaged over 13 dialects for its turbo version; these figures are self-reported and need independent checking [43].",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Theme 4: Adapting Whisper with little data.",
+    true,
+    false,
+    false
+   ],
+   [
+    " LoRA trains small low-rank matrices while freezing the base weights [33]. On Whisper it recovers most of the gain of full fine-tuning (47.0% against 56.9% relative WER reduction on seven languages with under 10 hours each) [49], while full fine-tuning damages what the model already knew: adding Irish to large-v3 raised Welsh WER from 27.5% to 96.8% [50], and on code- switched speech LoRA kept LibriSpeech WER at 3.5% where full fine-tuning raised it to 13.2% [51]. The transcription convention of the training data decides what the model writes: 7 hours of dialect speech transcribed into the standard language made Whisper normalise the dialect [52], so Lahja Live's fine-tuning transcripts must be verbatim. On Arabic, LoRA on Whisper nearly matched full fine-tuning on MSA (46.6% against 45.9% WER) [53], and context prompts cut WER by 22% relative on MSA and 9% on dialects without any training [54], which supports the vocabulary prompt in FR-05.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Theme 5: Hallucination.",
+    true,
+    false,
+    false
+   ],
+   [
+    " About 1% of Whisper transcriptions contain whole invented phrases, 38% of them harmful, clustered around long pauses [13]. Non-speech audio is the main trigger: large-v3 produced text on 40.3% of 301,000 non-speech clips, and a block-list of frequent phrases combined with Silero VAD cut WER on those clips from 104.8% to 6.5% [14], [55]. Fine-tuning three decoder heads removed over 80% of non-speech hallucinations [56], and adding noise-only clips with empty transcripts to training cut insertions from 11.8% to 2.3% [57]. The design therefore gates decoding with VAD, filters known phrases, checks word confidence, and adds empty-transcript noise clips if the fine-tune goes ahead.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Theme 6: Live caption quality and display.",
+    true,
+    false,
+    false
+   ],
+   [
+    " Ofcom asks for live subtitle delay under 3 s [20] but measured a median of 5.8 s [21]. In a study with 216 deaf and hard-of- hearing viewers, latency strongly affected ratings while WER correlated only weakly with how they rated automatic captions [58]. The BBC guidelines say subtitles should never appear more than 2 s after the words and allow up to three lines on 9:16 video [59], and Netflix's Arabic guide sets 42 characters per line and two lines [60]. Mixed Arabic and English text needs Unicode bidirectional isolates to keep word order correct [19].",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Existing products.",
+    true,
+    false,
+    false
+   ],
+   [
+    " Table 3 summarises the caption tools and speech APIs relevant to Arabic TikTok LIVE, based on each vendor's public pages in October 2026.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "caption",
+  "text": "Table 3. Existing live caption tools and real-time Arabic speech APIs."
+ },
+ {
+  "kind": "table",
+  "rows": [
+   [
+    {
+     "t": "Product",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Type and delivery",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Languages",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Arabic dialects",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Notes",
+     "fill": "E8EBF1",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "VOXO Live [61]",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Streamer-side overlay URL for TikTok LIVE Studio, OBS, Streamlabs",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "13",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Not stated",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Claims under 1.5 s; USD 9.99 per month",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "TikTools captions [62]",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Overlay URL for LIVE Studio and OBS",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "20, including Arabic",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "No dialect variants",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Credit-based; closed to new customers in October 2026",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Maestra [63]",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "OBS integration",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "100+",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Not stated",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Captions and translation",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "LocalVocal [64]",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "OBS plugin running Whisper locally",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "About 100",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Stock Whisper",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Free; needs a plugin and local computing power",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Whisperr [65]",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Viewer-side phone app with floating subtitles",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "40+",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Not stated",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Only viewers who install it see captions",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Soniox [66]",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Real-time speech API",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "60+",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Arabic, dialects not named",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "USD 0.12 per hour real-time",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Deepgram Nova-3 [67]",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Real-time speech API",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Many",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "17 Arabic locale codes, including Saudi, Egyptian and Emirati",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Arabic added January 2026",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Speechmatics [68]",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Real-time speech API",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Many",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "MSA plus Gulf, Egyptian and Levantine; Arabic-English bilingual model",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Bilingual model announced March 2026",
+     "fill": null,
+     "b": false
+    }
+   ]
+  ],
+  "page": 16
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Research gap.",
+    true,
+    false,
+    false
+   ],
+   [
+    " Commercial APIs now advertise Arabic dialect coverage, so the gap is not that no system recognises Gulf or Egyptian speech. Rather, no product combines TikTok LIVE delivery, right-to-left caption design for phones and Arabic-first setup; none publishes accuracy, latency or hallucination rates per dialect on streamer speech; and the research on streaming Whisper is centred on English, while the research on Arabic dialects is almost entirely offline. Lahja Live sits between the two: an open, measured streaming pipeline for live Gulf, Egyptian and MSA speech, compared with a commercial API on the same recordings.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h3",
+  "text": "1.3.3. Concepts"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Three architectures were considered:",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Concept 1 (Commercial streaming API):",
+    true,
+    false,
+    false
+   ],
+   [
+    " The dashboard sends audio to a vendor's real-time Arabic endpoint, such as Soniox, Deepgram or Speechmatics, and the project's server only cleans the returned text and relays it to the overlay. This is the fastest design to build, the vendor handles latency, and some vendors advertise dialect support at low cost per hour. The model is a black box, however: the project cannot control whether dialect words are written verbatim or normalised, cannot change the streaming policy, can only filter hallucinations after the fact, and sends every streamer's audio to a third party. As an AI engineering project it would leave little to engineer.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Concept 2 (Local transcription on the streamer's PC):",
+    true,
+    false,
+    false
+   ],
+   [
+    " As in LocalVocal, Whisper runs inside an OBS plugin on the streamer's own computer. There is no server cost and the audio stays local. But every streamer has to install and configure the plugin, the PC's GPU is already busy encoding the stream and often running a game, weaker hardware forces smaller Whisper models that are worse on dialects, and model updates have to reach every installation.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Concept 3 (Cloud GPU with an adapted Whisper turbo behind the project's own streaming layer, chosen):",
+    true,
+    false,
+    false
+   ],
+   [
+    " The dashboard streams microphone audio to a GPU server that runs VAD, Whisper large-v3-turbo with 8-bit weights, the commit policy and the caption cleaner, and serves the overlay link. Streamers paste one link and viewers install nothing, while the project keeps full control of the model, the prompt, the streaming policy and the cleaner, and can batch several streams on one GPU. The costs are running GPU infrastructure, processing audio in the cloud, and more engineering work.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "A fourth option, a viewer-side app in the style of Whisperr, was dropped at once because only viewers who install it would see captions. Table 4 compares the three concepts against the requirements in Section 1.2. Concept 3 is selected. Concept 1 is kept as the commercial comparison in the evaluation, so the same recordings are scored by both systems.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "caption",
+  "text": "Table 4. Comparison of the three conceptual solutions."
+ },
+ {
+  "kind": "table",
+  "rows": [
+   [
+    {
+     "t": "Criterion",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Concept 1: Commercial API",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Concept 2: Local plugin",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Concept 3: Cloud Whisper (chosen)",
+     "fill": "E8EBF1",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "Control of dialect output",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Low (vendor model)",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Medium (small models only)",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "High (fine-tune, prompt, language lock)",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Control of latency",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Medium (vendor-set)",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Medium (depends on the PC)",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "High (policy and interval tunable, model kept warm)",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Hallucination control",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Low (filter after output)",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Medium",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "High (VAD gate, cleaner, optional fine-tune)",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Streamer setup",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Easy (one link)",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Hard (plugin, GPU needed)",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Easy (one link)",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Viewer reach",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "All viewers",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "All viewers",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "All viewers",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Cost per streamed hour",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "USD 0.12 or more (vendor price)",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "No server cost",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "About USD 0.15 to 0.20 at four streams per GPU",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Data privacy",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Low (third party)",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "High (local)",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Medium (own server, no audio stored)",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Engineering depth",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Low",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Medium",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "High",
+     "fill": null,
+     "b": false
+    }
+   ]
+  ],
+  "page": 18
+ },
+ {
+  "kind": "h2",
+  "text": "1.4. Physical architecture"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Lahja Live is a software system, so its physical architecture is defined by where computation runs and what crosses each boundary. There are three places. The streamer's computer runs the browser dashboard and TikTok LIVE Studio or OBS. A cloud server with one NVIDIA L4 GPU (24 GB, 72 W) [28] runs the caption service. TikTok's servers and the viewers' phones receive only the finished video, with the captions already part of the picture; the system never connects to a TikTok API. Figure 2 shows the components and interfaces.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "figure",
+  "page": 19
+ },
+ {
+  "kind": "caption",
+  "text": "Figure 2. Interface diagram for the system."
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "The dashboard captures the microphone and sends 16 kHz, 16-bit mono PCM to the gateway over a WebSocket in 100 ms frames, together with JSON control messages (start, stop, vocabulary list, caption style). For evaluation, a test harness takes the dashboard's place and feeds recorded streams into the same interface at real-time speed. The stream manager keeps one audio buffer per stream, runs Silero VAD on each frame and applies the commit policy. The GPU worker keeps Whisper large-v3-turbo loaded with 8-bit weights and decodes the windows of all active streams together in one batched pass per interval, returning tokens with timestamps and probabilities; this batching is what allows several streams per GPU (PR-06). Committed and draft words pass through the caption cleaner to a publish-subscribe hub keyed by stream, and the hub pushes word events to every overlay page for that stream, including the dashboard preview. The overlay page is served over HTTPS and loaded into TikTok LIVE Studio as a link source or into OBS as a browser source, where it is composited over the camera image and encoded into the video sent to TikTok.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Figure 3 shows the processing flow for one stream. Every 100 ms frame is checked by the VAD. Silence advances a timer that clears the overlay after 3 s, and speech is added to the buffer. Every 0.5 s the buffer is decoded with the streamer's vocabulary prompt; the words that agree with the previous pass are committed and the rest are shown as drafts. Each word then has to pass the confidence and block-list checks before it is normalised and published. When a sentence is committed, or the buffer grows past 15 s, the buffer is trimmed to the last committed word so that decoding cost stays bounded.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "figure",
+  "page": 20
+ },
+ {
+  "kind": "caption",
+  "text": "Figure 3. Process chart for one stream."
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Table 5 divides the latency targets among the stages. The figures are design allocations to be verified in the evaluation, not measurements.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "caption",
+  "text": "Table 5. Latency budget for one word (design allocation)."
+ },
+ {
+  "kind": "table",
+  "rows": [
+   [
+    {
+     "t": "Stage",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Draft path",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Commit path",
+     "fill": "E8EBF1",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "Capture in 100 ms frames and upload to the server",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "0.15 s",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "0.15 s",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Wait for the next decoding pass (0.5 s interval, on average)",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "0.25 s",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "0.25 s",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Batched decoding pass on the L4 (greedy decoding)",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "0.40 s",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "0.40 s",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Margin for a word decoded one pass late",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "0.50 s",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "0.50 s",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Second agreeing pass required to commit",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "-",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "0.90 s",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Cleaner, hub and overlay rendering",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "0.10 s",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "0.10 s",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Total (target)",
+     "fill": null,
+     "b": true
+    },
+    {
+     "t": "1.40 s (PR-01: 1.5 s)",
+     "fill": null,
+     "b": true
+    },
+    {
+     "t": "2.30 s (PR-02: 3.0 s)",
+     "fill": null,
+     "b": true
+    }
+   ]
+  ],
+  "page": 20
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Development and the first experiments run on the author's MacBook, where Whisper can be run locally through MLX or whisper.cpp, so that GPU rental is only needed for latency, capacity and accuracy measurements on the L4 and for the optional fine-tune.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h1",
+  "text": "2. WORK PLAN"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Lahja Live is built by one developer over a 12-week semester. Weeks 1 to 4 cover research, problem definition and this plan. Weeks 5 to 12 cover building, evaluating and reporting the system. The plan puts the riskiest technical item, the streaming caption engine, first, and sets a go/no-go gate at the end of week 7, when a complete pipeline must caption a recorded stream end to end. Fine-tuning is a stretch goal scheduled after that gate, so the evaluation never depends on it. The sections below break the work into packages (WBS), assign responsibility, order the packages (project network), schedule them (Gantt chart) and list the main risks.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h2",
+  "text": "2.1. Work Breakdown Structure (WBS)"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "The project is divided into six work packages (WP). Each terminal task produces something that can be checked: a dataset, a working module, a measurement or a document.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "WP1 Project definition and planning:",
+    true,
+    false,
+    false
+   ],
+   [
+    " 1.1 literature search and review; 1.2 requirements, constraints and concept selection; 1.3 work plan and this report (Sections 1 to 4).",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "WP2 Test data and baseline:",
+    true,
+    false,
+    false
+   ],
+   [
+    " 2.1 collect consented TikTok LIVE recordings (Gulf, Egyptian, MSA) and one hour of non-speech audio; 2.2 pre-transcribe with Whisper and correct with native speakers; 2.3 score stock large-v3-turbo and the community dialect checkpoint offline (CER per variety).",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "WP3 Streaming caption engine (Sub-system 1):",
+    true,
+    false,
+    false
+   ],
+   [
+    " 3.1 WebSocket gateway and audio capture in the dashboard; 3.2 Silero VAD and per-stream buffers; 3.3 GPU worker with faster-whisper (8-bit, batched); 3.4 LocalAgreement-2 commit policy and the attention-guided alternative; 3.5 vocabulary prompt.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "WP4 Caption cleaning and delivery (Sub-system 2):",
+    true,
+    false,
+    false
+   ],
+   [
+    " 4.1 caption cleaner (confidence gate, block-list, normalisation, bidi isolation, profanity mask); 4.2 publish- subscribe hub; 4.3 overlay page with two-line right-to-left rendering; 4.4 dashboard controls, presets and preview; 4.5 setup guide for LIVE Studio and OBS.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "WP5 Evaluation:",
+    true,
+    false,
+    false
+   ],
+   [
+    " 5.1 replay harness and latency logging; 5.2 accuracy, stability and hallucination runs; 5.3 capacity test with parallel streams; 5.4 four-system comparison (stock turbo, dialect checkpoint offline, Lahja Live streaming, commercial API); 5.5 stretch: LoRA fine-tune and re-evaluation.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "WP6 Reporting:",
+    true,
+    false,
+    false
+   ],
+   [
+    " 6.1 final report; 6.2 presentations and demonstration.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "figure",
+  "page": 23
+ },
+ {
+  "kind": "caption",
+  "text": "Figure 4. Work breakdown structure for the project."
+ },
+ {
+  "kind": "h2",
+  "text": "2.2. Responsibility Matrix (RM)"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "The project is individual, so the matrix separates the student's responsibility from the support expected from the course supervisor and from the native speakers who correct test transcripts (R = responsible, S = support, A = approves).",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "caption",
+  "text": "Table 6. Responsibility matrix."
+ },
+ {
+  "kind": "table",
+  "rows": [
+   [
+    {
+     "t": "Work package",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Deliverable",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Student",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Supervisor",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Native-speaker correctors",
+     "fill": "E8EBF1",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "WP1 Definition and planning",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Sections 1 to 4 of this report",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "R",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "A",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "-",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "WP2 Test data and baseline",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Test set, baseline CER table",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "R",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "S",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "S",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "WP3 Streaming caption engine",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Working engine on recordings",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "R",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "-",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "-",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "WP4 Cleaning and delivery",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Overlay, dashboard, setup guide",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "R",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "-",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "-",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "WP5 Evaluation",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Measured results against PR-01 to PR-07",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "R",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "S",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "S",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "WP6 Reporting",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Final report, presentations",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "R",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "A",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "-",
+     "fill": null,
+     "b": false
+    }
+   ]
+  ],
+  "page": 23
+ },
+ {
+  "kind": "h2",
+  "text": "2.3. Project Network (PN)"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Figure 5 shows the dependencies. Planning (WP1) comes first. Test data (WP2) and the engine (WP3) then proceed in parallel, because the engine can be developed on any Arabic audio while the test set is being corrected. The cleaner and overlay (WP4) depend on the engine's word events. The demo-ready gate at the end of week 7 requires WP3 and WP4 to caption a recording end to end. Evaluation (WP5) needs both the gate and the test set. The optional fine-tune (5.5) depends only on WP2 and runs alongside evaluation. The critical path is WP1, WP3, WP4, the gate, WP5 and WP6; a slip on the engine moves everything after it, so effort is moved from dashboard features to the engine if week 6 runs late.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "figure",
+  "page": 24
+ },
+ {
+  "kind": "caption",
+  "text": "Figure 5. The project network."
+ },
+ {
+  "kind": "h2",
+  "text": "2.4. Gantt chart"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Table 7 maps the work packages to the 12-week semester. The first four weeks end with the submission of this plan; the final report is due in week 10 and the presentations take weeks 11 and 12.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "caption",
+  "text": "Table 7. Gantt chart for the 12-week semester."
+ },
+ {
+  "kind": "table",
+  "rows": [
+   [
+    {
+     "t": "Task",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "W1",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "W2",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "W3",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "W4",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "W5",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "W6",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "W7",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "W8",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "W9",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "W10",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "W11",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "W12",
+     "fill": "E8EBF1",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "WP1 Literature, requirements, plan (this report)",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "1F3B73",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "1F3B73",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "1F3B73",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "1F3B73",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "WP2 Test recordings, correction, baseline",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "1F3B73",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "1F3B73",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "WP3 Streaming caption engine",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "1F3B73",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "1F3B73",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "1F3B73",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "WP4 Cleaner, overlay, dashboard",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "1F3B73",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "1F3B73",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "Demo-ready gate",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "◆",
+     "fill": "E3A008",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "WP5 Evaluation and four-system comparison",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "1F3B73",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "1F3B73",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "5.5 LoRA fine-tune (stretch)",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "B9C3D6",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "B9C3D6",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "WP6.1 Final report",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "1F3B73",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "1F3B73",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "WP6.2 Presentations I and II",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "1F3B73",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "1F3B73",
+     "b": false
+    }
+   ]
+  ],
+  "page": 24
+ },
+ {
+  "kind": "h2",
+  "text": "2.6. Risk assessment"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Each risk was rated for probability and severity on a three-point scale, and the product gives the level shown in the matrix (Table 8). Table 9 lists the risks with their mitigation and the trigger that starts it.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "caption",
+  "text": "Table 8. Risk matrix (probability against severity)."
+ },
+ {
+  "kind": "table",
+  "rows": [
+   [
+    {
+     "t": "Probability \\ Severity",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Minor",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Moderate",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Major",
+     "fill": "E8EBF1",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "Likely/Certain",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "R7, R9",
+     "fill": "FFF2CC",
+     "b": true
+    },
+    {
+     "t": "R2",
+     "fill": "FFF2CC",
+     "b": true
+    },
+    {
+     "t": "R1",
+     "fill": "F4CCCC",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "Possible",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "",
+     "fill": "D9EAD3",
+     "b": false
+    },
+    {
+     "t": "R3",
+     "fill": "FFF2CC",
+     "b": true
+    },
+    {
+     "t": "R4, R5, R6",
+     "fill": "FFF2CC",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "Unlikely",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "R8",
+     "fill": "D9EAD3",
+     "b": true
+    },
+    {
+     "t": "",
+     "fill": "D9EAD3",
+     "b": false
+    },
+    {
+     "t": "",
+     "fill": "FFF2CC",
+     "b": false
+    }
+   ]
+  ],
+  "page": 25
+ },
+ {
+  "kind": "caption",
+  "text": "Table 9. Risk assessment."
+ },
+ {
+  "kind": "table",
+  "rows": [
+   [
+    {
+     "t": "ID",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Risk",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Prob.",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Sev.",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Level",
+     "fill": "E8EBF1",
+     "b": true
+    },
+    {
+     "t": "Mitigation and trigger",
+     "fill": "E8EBF1",
+     "b": true
+    }
+   ],
+   [
+    {
+     "t": "R1",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Gulf accuracy far from the 15% CER target (stock models loop or exceed 100% WER [11], [12])",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Likely",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Major",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "High",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Start from the community dialect checkpoint [43], cap decoded length, use the vocabulary prompt; run the LoRA fine-tune if the week-5 baseline is above 25% CER. Report the result honestly per dialect if the target is still missed.",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "R2",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Draft latency above 1.5 s",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Likely",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Moderate",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Medium",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Shorten the decoding interval, cut at VAD pauses, switch to the attention-guided policy [17]; the 3 s commit target still follows the broadcast guideline [20].",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "R3",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Fewer than four streams per GPU",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Possible",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Moderate",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Medium",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Batch passes across streams, 8-bit weights, lengthen the interval under load; reprice from the measured capacity.",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "R4",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Phantom captions on music or game audio",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Possible",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Major",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Medium",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "VAD gate, confidence threshold and block-list [14]; add empty-transcript noise clips to the fine-tune [57]; kill switch on the dashboard.",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "R5",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Not enough consented recordings or correctors",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Possible",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Major",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Medium",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Ask creators in week 5; fall back to the author's own streams and to public dialect test sets (SADA, MGB-3) for accuracy.",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "R6",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Engine late, schedule slip (one developer)",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Possible",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Major",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Medium",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Week-7 gate; drop dashboard extras and the fine-tune before the evaluation is cut.",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "R7",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "LIVE Studio link source fails (0x0 rendering bug) [42]",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Likely",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Minor",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Low",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Demonstrate in OBS; evaluation uses recordings and does not need LIVE Studio.",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "R8",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "GPU rental cost overrun",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Unlikely",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Minor",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Low",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Develop on the laptop with MLX or whisper.cpp; rent the L4 only for measured runs.",
+     "fill": null,
+     "b": false
+    }
+   ],
+   [
+    {
+     "t": "R9",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Licence limits on training data (SADA non-commercial) [36]",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Certain",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Minor",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Low",
+     "fill": null,
+     "b": false
+    },
+    {
+     "t": "Acceptable for the course; stated in Section 4.",
+     "fill": null,
+     "b": false
+    }
+   ]
+  ],
+  "page": 25
+ },
+ {
+  "kind": "h1",
+  "text": "3. SUB-SYSTEMS"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "The system is split into two sub-systems with a narrow interface between them: Sub-system 1 turns audio into timed draft and committed words, and Sub-system 2 turns those words into what the viewer sees. The interface is a stream of word events of the form {stream id, word id, text, state, start time, end time, probability}.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h2",
+  "text": "3.1. Sub-system 1: Streaming Arabic caption engine"
+ },
+ {
+  "kind": "h3",
+  "text": "3.1.1. Requirements"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "The engine implements FR-01 to FR-05 and carries most of PR-01 to PR-06. It must accept 16 kHz audio frames from many streams, drop non-speech, decode Gulf, Egyptian and MSA speech with the streamer's vocabulary prompt, and emit each word first as a draft and then once as committed, never rewriting a committed word. It must reach the latency budget in Table 5 while serving at least four streams on one L4 GPU.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h3",
+  "text": "3.1.2. Technologies and methods"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Python with asyncio and WebSockets for the gateway; Silero VAD on 30 ms windows [55]; faster-whisper on CTranslate2 with 8-bit weights [31], [32]; Whisper large- v3-turbo [30] starting from the community dialect checkpoint [43]; the Whisper-Streaming code for LocalAgreement-2 [15] and the SimulStreaming code for the attention-guided policy [17]; and, for the stretch fine-tune, Hugging Face Transformers with PEFT LoRA [33]. Decoding is greedy (beam size 1) with the language token fixed to Arabic, no timestamps-based segmentation, and a cap on the number of tokens per pass to stop runaway loops.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "The commit rule is defined as follows. Let H",
+    false,
+    false,
+    false
+   ],
+   [
+    "t",
+    false,
+    false,
+    true
+   ],
+   [
+    " = (w",
+    false,
+    false,
+    false
+   ],
+   [
+    "1",
+    false,
+    false,
+    true
+   ],
+   [
+    ", ..., w",
+    false,
+    false,
+    false
+   ],
+   [
+    "n",
+    false,
+    false,
+    true
+   ],
+   [
+    ") be the word sequence decoded from the buffer at pass t, and C the words already committed. The newly committed words are the longest common prefix of H",
+    false,
+    false,
+    false
+   ],
+   [
+    "t-1",
+    false,
+    false,
+    true
+   ],
+   [
+    " and H",
+    false,
+    false,
+    false
+   ],
+   [
+    "t",
+    false,
+    false,
+    true
+   ],
+   [
+    " beyond C:",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "eq",
+  "runs": [
+   [
+    "C ← C ",
+    false,
+    true,
+    false
+   ],
+   [
+    "∪",
+    false,
+    false,
+    false
+   ],
+   [
+    " LCP(H",
+    false,
+    true,
+    false
+   ],
+   [
+    "t-1",
+    false,
+    true,
+    true
+   ],
+   [
+    " \\ C, H",
+    false,
+    true,
+    false
+   ],
+   [
+    "t",
+    false,
+    true,
+    true
+   ],
+   [
+    " \\ C),  D",
+    false,
+    true,
+    false
+   ],
+   [
+    "t",
+    false,
+    true,
+    true
+   ],
+   [
+    " = H",
+    false,
+    true,
+    false
+   ],
+   [
+    "t",
+    false,
+    true,
+    true
+   ],
+   [
+    " \\ (C ",
+    false,
+    true,
+    false
+   ],
+   [
+    "∪",
+    false,
+    false,
+    false
+   ],
+   [
+    " LCP)",
+    false,
+    true,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "where D",
+    false,
+    false,
+    false
+   ],
+   [
+    "t",
+    false,
+    false,
+    true
+   ],
+   [
+    " are the drafts shown in a lighter tone. Draft latency for a word ending at time e",
+    false,
+    false,
+    false
+   ],
+   [
+    "i",
+    false,
+    false,
+    true
+   ],
+   [
+    " and first displayed at d",
+    false,
+    false,
+    false
+   ],
+   [
+    "i",
+    false,
+    false,
+    true
+   ],
+   [
+    " is L",
+    false,
+    false,
+    false
+   ],
+   [
+    "i",
+    false,
+    false,
+    true
+   ],
+   [
+    " = d",
+    false,
+    false,
+    false
+   ],
+   [
+    "i",
+    false,
+    false,
+    true
+   ],
+   [
+    " − e",
+    false,
+    false,
+    false
+   ],
+   [
+    "i",
+    false,
+    false,
+    true
+   ],
+   [
+    "; PR-01 uses the median and 95th percentile of L",
+    false,
+    false,
+    false
+   ],
+   [
+    "i",
+    false,
+    false,
+    true
+   ],
+   [
+    " over all words.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h3",
+  "text": "3.1.3. Conceptualization"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Whisper is a batch model, and the engine wraps it rather than changing it. The audio buffer always starts at the last committed word, so each pass re-reads only uncommitted speech plus a short context. Agreement between passes is a cheap stability signal: a word that two passes decode the same way is unlikely to change. Showing drafts before agreement gives the viewer early text, and the stability requirement (PR-04) keeps those drafts honest. Batching the passes of all streams into one GPU call turns the fixed cost of the encoder into a shared cost, which is what makes four streams per GPU realistic.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h3",
+  "text": "3.1.4. Physical architecture"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "The engine runs on one cloud server with an NVIDIA L4 (24 GB) [28]. The model is loaded once and kept in GPU memory. The gateway, VAD and stream manager run on the CPU in the same process; the GPU worker receives batches every 0.5 s. Development runs on the author's MacBook Pro M4 Pro (24 GB) with MLX or whisper.cpp.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h3",
+  "text": "3.1.5. Materialization"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Python modules: ",
+    false,
+    false,
+    false
+   ],
+   [
+    "gateway.py",
+    false,
+    true,
+    false
+   ],
+   [
+    " (WebSocket server), ",
+    false,
+    false,
+    false
+   ],
+   [
+    "vad.py",
+    false,
+    true,
+    false
+   ],
+   [
+    " (Silero wrapper), ",
+    false,
+    false,
+    false
+   ],
+   [
+    "stream_manager.py",
+    false,
+    true,
+    false
+   ],
+   [
+    " (buffers and commit policy), ",
+    false,
+    false,
+    false
+   ],
+   [
+    "worker.py",
+    false,
+    true,
+    false
+   ],
+   [
+    " (batched faster-whisper decoding), ",
+    false,
+    false,
+    false
+   ],
+   [
+    "prompt.py",
+    false,
+    true,
+    false
+   ],
+   [
+    " (vocabulary to prompt tokens, trimmed to the 224-token limit [18]), and ",
+    false,
+    false,
+    false
+   ],
+   [
+    "replay.py",
+    false,
+    true,
+    false
+   ],
+   [
+    " (feeds WAV recordings at 1x speed for evaluation). Configuration (interval, policy, thresholds) is kept in one YAML file so that each evaluation run is reproducible.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h3",
+  "text": "3.1.6. Evaluation"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "CER per variety against corrected references (PR-03); draft and commit latency from replay logs (PR-01, PR-02); share of rewritten drafts (PR-04); captions emitted on the one-hour non-speech set (PR-05); and the largest number of parallel replays that still meets PR-01 (PR-06). Both commit policies are run on the same recordings, and the four-system comparison isolates what dialect adaptation adds and what streaming costs.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h2",
+  "text": "3.2. Sub-system 2: Caption cleaning and phone-first delivery"
+ },
+ {
+  "kind": "h3",
+  "text": "3.2.1. Requirements"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Sub-system 2 implements FR-06 to FR-08 and PR-05 and PR-07. It must keep invented, low-confidence and (when enabled) profane words off the screen, write Arabic consistently, keep English words in the right order inside right-to-left lines, show at most two lines in a safe part of the 9:16 frame, and apply a style change from the dashboard within 1 s.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h3",
+  "text": "3.2.2. Technologies and methods"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Python for the cleaner and hub (FastAPI with WebSocket fan-out); HTML, CSS and JavaScript for the overlay and dashboard, with an Arabic typeface such as Noto Naskh Arabic; Unicode bidirectional isolates (FSI and PDI) around Latin runs [19], [69]. Cleaning steps in order:",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "li",
+  "runs": [
+   [
+    "1. Drop a word if its probability is below a threshold τ (tuned on the non-speech set to meet PR-05 while losing as few real words as possible).",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "li",
+  "runs": [
+   [
+    "2. Drop a phrase if it matches the block-list of frequent hallucinations, seeded from published lists [14] and extended with phrases observed on the project's own non-speech recordings.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "li",
+  "runs": [
+   [
+    "3. Normalise spelling: remove diacritics and tatweel; unify alef forms (آ إ أ to ا), alef maqsura and final ta marbuta only for evaluation, not for display.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "li",
+  "runs": [
+   [
+    "4. Wrap each run of Latin characters in FSI ... PDI.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "li",
+  "runs": [
+   [
+    "5. Replace words on the profanity list with asterisks when the mask is on.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Display follows the BBC and Netflix guidance [59], [60]: two lines at most, about 42 characters per line, line break at word boundaries, drafts at 60% opacity, and lines cleared after 3 s without speech.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h3",
+  "text": "3.2.3. Conceptualization"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "The cleaner is a set of filters with one rule: when unsure, show nothing. A missing word costs the viewer less than an invented one, especially when the invented word could be offensive [13]. The overlay places the caption band below the streamer's face and above TikTok's comment feed, which covers the lower part of the screen; position presets (upper, middle, lower) let the streamer move it if their layout differs.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h3",
+  "text": "3.2.4. Physical architecture"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "The cleaner and hub run on the same server as Sub-system 1. The overlay is a static page served over HTTPS that opens one WebSocket to the hub; it runs inside TikTok LIVE Studio's link source or OBS's browser source on the streamer's PC, and is composited into the video there. The dashboard is a second page in the streamer's browser.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h3",
+  "text": "3.2.5. Materialization"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Modules: ",
+    false,
+    false,
+    false
+   ],
+   [
+    "cleaner.py",
+    false,
+    true,
+    false
+   ],
+   [
+    ", ",
+    false,
+    false,
+    false
+   ],
+   [
+    "hub.py",
+    false,
+    true,
+    false
+   ],
+   [
+    ", ",
+    false,
+    false,
+    false
+   ],
+   [
+    "overlay/",
+    false,
+    true,
+    false
+   ],
+   [
+    " (index.html, overlay.js, four CSS presets), ",
+    false,
+    false,
+    false
+   ],
+   [
+    "dashboard/",
+    false,
+    true,
+    false
+   ],
+   [
+    ", and ",
+    false,
+    false,
+    false
+   ],
+   [
+    "guides/",
+    false,
+    true,
+    false
+   ],
+   [
+    " (Arabic and English setup guides for LIVE Studio and OBS). Overlay links contain a random stream token so that only the owner's overlay receives that stream's words.",
+    false,
+    false,
+    false
+   ]
+  ]
+ },
+ {
+  "kind": "h3",
+  "text": "3.2.6. Evaluation"
+ },
+ {
+  "kind": "p",
+  "runs": [
+   [
+    "Phantom captions per hour on the non-speech set (PR-05), the number of real words removed by the filters on the speech test set, the time from a dashboard change to the overlay update (PR-07), and a visual check of the overlay on 9:16 recordings for line length, right-to-left order with mixed English, and overlap with TikTok's interface.",
+    false,
+    false,
+    false
+   ]
+  ]
+ }
+]
