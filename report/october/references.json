@@ -1,0 +1,282 @@
+[
+ {
+  "n": 1,
+  "text": "T. Radionovas, \"Does TikTok Have Live Captions? (2026),\" BlitzCut Blog, Aug. 23, 2026. [Online]. Available: https://blitzcutai.com/blog/tiktok-live-captions-2026 (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 2,
+  "text": "A. Radford, J. W. Kim, T. Xu, G. Brockman, C. McLeavey, and I. Sutskever, \"Robust Speech Recognition via Large-Scale Weak Supervision,\" in Proc. 40th Int. Conf. Mach. Learn. (ICML), PMLR vol. 202, Honolulu, HI, USA, 2023, pp. 28492-28518. [Online]. Available: https://proceedings.mlr.press/v202/radford23a.html"
+ },
+ {
+  "n": 3,
+  "text": "T. J. McCue, \"Verizon Media Says 69 Percent Of Consumers Watching Video With Sound Off,\" Forbes, Jul. 31, 2019. [Online]. Available: https://www.forbes.com/sites/tjmccue/2019/07/31/verizon-media-says-69-percent-of-consumers-watching-video-with-sound-off/ (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 4,
+  "text": "Google, \"Use automatic captioning,\" YouTube Help. [Online]. Available: https://support.google.com/youtube/answer/6373554 (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 5,
+  "text": "A. Tesorero, \"UAE live streaming market set to surge to $3.4 billion by 2030, report says,\" Khaleej Times, May 30, 2025. [Online]. Available: https://www.khaleejtimes.com/uae/live-streaming-market-report-2030 (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 6,
+  "text": "S. Kemp, \"Digital 2026: Saudi Arabia,\" DataReportal, Nov. 8, 2025. [Online]. Available: https://datareportal.com/reports/digital-2026-saudi-arabia (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 7,
+  "text": "S. Kemp, \"Digital 2026: Egypt,\" DataReportal, Nov. 8, 2025. [Online]. Available: https://datareportal.com/reports/digital-2026-egypt (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 8,
+  "text": "S. Kemp, \"Digital 2026: The United Arab Emirates,\" DataReportal, Nov. 5, 2025. [Online]. Available: https://datareportal.com/reports/digital-2026-united-arab-emirates (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 9,
+  "text": "W3C, \"Web Content Accessibility Guidelines (WCAG) 2.1,\" W3C Recommendation, Jun. 5, 2018 (updated May 6, 2025). [Online]. Available: https://www.w3.org/TR/WCAG21/ (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 10,
+  "text": "B. Talafha, A. Waheed, and M. Abdul-Mageed, \"N-Shot Benchmarking of Whisper on Diverse Arabic Speech Recognition,\" in Proc. Interspeech 2023, Dublin, Ireland, Aug. 2023, pp. 5092-5096, doi: 10.21437/Interspeech.2023-1044."
+ },
+ {
+  "n": 11,
+  "text": "P. Sullivan, A. A. Elmadany, A. Alcoba Inciarte, and M. Abdul-Mageed, \"Arab Voices: Mapping Standard and Dialectal Arabic Speech Technology,\" in Findings of ACL 2026, San Diego, CA, USA, Jul. 2026, pp. 11843-11878, doi: 10.18653/v1/2026.findings-acl.575."
+ },
+ {
+  "n": 12,
+  "text": "M. Alblooki, K. Inui, and S. Shehata, \"ASR Models for Traditional Emirati Arabic: Challenges, Adaptations, and Performance Evaluation,\" in Proc. 8th Int. Conf. Natural Language and Speech Processing (ICNLSP 2025), Odense, Denmark, Aug. 2025, pp. 42-49. [Online]. Available: https://aclanthology.org/2025.icnlsp-1.5"
+ },
+ {
+  "n": 13,
+  "text": "A. Koenecke, A. S. G. Choi, K. X. Mei, H. Schellmann, and M. Sloane, \"Careless Whisper: Speech-to-Text Hallucination Harms,\" in Proc. ACM FAccT 2024, Rio de Janeiro, Brazil, Jun. 2024, pp. 1672-1681, doi: 10.1145/3630106.3658996."
+ },
+ {
+  "n": 14,
+  "text": "M. Barański, J. Jasiński, J. Bartolewska, S. Kacprzak, M. Witkowski, and K. Kowalczyk, \"Investigation of Whisper ASR Hallucinations Induced by Non-Speech Audio,\" in Proc. IEEE ICASSP 2025, Hyderabad, India, Apr. 2025, pp. 1-5, doi: 10.1109/ICASSP49660.2025.10890105."
+ },
+ {
+  "n": 15,
+  "text": "D. Macháček, R. Dabre, and O. Bojar, \"Turning Whisper into Real-Time Transcription System,\" in Proc. IJCNLP-AACL 2023: System Demonstrations, Bali, Indonesia, Nov. 2023, pp. 17-24, doi: 10.18653/v1/2023.ijcnlp-demo.3."
+ },
+ {
+  "n": 16,
+  "text": "H. Wang, G. Hu, G. Lin, W.-Q. Zhang, and J. Li, \"Simul-Whisper: Attention-Guided Streaming Whisper with Truncation Detection,\" in Proc. Interspeech 2024, Kos, Greece, Sep. 2024, pp. 4483-4487, doi: 10.21437/Interspeech.2024-1814."
+ },
+ {
+  "n": 17,
+  "text": "D. Macháček and P. Polák, \"Simultaneous Translation with Offline Speech and LLM Models in CUNI Submission to IWSLT 2025,\" in Proc. 22nd Int. Conf. Spoken Lang. Transl. (IWSLT), Vienna, Austria, 2025, pp. 389-398, doi: 10.18653/v1/2025.iwslt-1.41."
+ },
+ {
+  "n": 18,
+  "text": "OpenAI, \"Whisper prompting guide,\" OpenAI Cookbook, Jun. 27, 2023. [Online]. Available: https://developers.openai.com/cookbook/examples/whisper_prompting_guide (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 19,
+  "text": "M. Goregaokar and R. Leroy, Eds., \"Unicode Standard Annex #9: Unicode Bidirectional Algorithm,\" Unicode 18.0.0, rev. 52, Sept. 1, 2026. [Online]. Available: https://www.unicode.org/reports/tr9/ (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 20,
+  "text": "Ofcom, \"Measuring the quality of live subtitling: Statement,\" Oct. 16, 2013. [Online]. Available: https://www.ofcom.org.uk/__data/assets/pdf_file/0017/51731/qos-statement.pdf (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 21,
+  "text": "Ofcom, \"Measuring live subtitling quality: Results from the second sampling exercise,\" Nov. 5, 2014. [Online]. Available: http://www.monabaker.org/wp-content/uploads/2014/11/QOS_second_report-measuring-the-quality-of-live-subtitling.pdf (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 22,
+  "text": "N. Fresno, \"Closed Captions en español. Live Captioning Quality in Spanish-language Newscasts in the U.S.,\" J. Specialised Transl., no. 42, pp. 174-192, Jul. 2024, doi: 10.26034/cm.jostrans.2024.5988."
+ },
+ {
+  "n": 23,
+  "text": "Y. Xia et al., \"MFLA: Monotonic Finite Look-ahead Attention for Streaming Speech Recognition,\" in Proc. Interspeech 2025, Rotterdam, The Netherlands, Aug. 2025, pp. 4408-4412, doi: 10.21437/Interspeech.2025-1541."
+ },
+ {
+  "n": 24,
+  "text": "F. Bruzzone, W. Cazzola, M. Brancaleoni, and D. Pellegrino, \"Sink or SWIM: Tackling Real- Time ASR at Scale,\" IEEE Trans. Audio, Speech, Lang. Process., vol. 34, pp. 2238-2248, 2026, doi: 10.1109/TASLPRO.2026.3675780."
+ },
+ {
+  "n": 25,
+  "text": "Y. Wang, A. Alhmoud, and M. Alqurishi, \"Open Universal Arabic ASR Leaderboard,\" in Proc. Interspeech, Rotterdam, The Netherlands, 2025, pp. 1168-1172, doi: 10.21437/Interspeech.2025-184."
+ },
+ {
+  "n": 26,
+  "text": "B. Talafha et al., \"NADI 2025: The First Multidialectal Arabic Speech Processing Shared Task,\" in Proc. 3rd Arabic Natural Language Processing Conf. (ArabicNLP 2025): Shared Tasks, Suzhou, China, Nov. 2025, pp. 720-733, doi: 10.18653/v1/2025.arabicnlp-sharedtasks.99."
+ },
+ {
+  "n": 27,
+  "text": "I. Hamed et al., \"Benchmarking Evaluation Metrics for Code-Switching Automatic Speech Recognition,\" in Proc. 2022 IEEE Spoken Language Technology Workshop (SLT), Doha, Qatar, Jan. 2023, pp. 999-1005, doi: 10.1109/SLT54892.2023.10023181."
+ },
+ {
+  "n": 28,
+  "text": "NVIDIA, \"NVIDIA L4 Tensor Core GPU,\" NVIDIA. [Online]. Available: https://www.nvidia.com/en-us/data-center/l4/ (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 29,
+  "text": "J. W. Kim, \"turbo model release,\" openai/whisper, GitHub Discussions, no. 2363, Oct. 1, 2024. [Online]. Available: https://github.com/openai/whisper/discussions/2363 (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 30,
+  "text": "OpenAI, \"openai/whisper-large-v3-turbo,\" Hugging Face model card. [Online]. Available: https://huggingface.co/openai/whisper-large-v3-turbo (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 31,
+  "text": "SYSTRAN, \"faster-whisper: Faster Whisper transcription with CTranslate2,\" GitHub repository. [Online]. Available: https://github.com/SYSTRAN/faster-whisper (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 32,
+  "text": "OpenNMT, \"CTranslate2: Fast inference engine for Transformer models,\" GitHub repository. [Online]. Available: https://github.com/OpenNMT/CTranslate2 (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 33,
+  "text": "E. J. Hu et al., \"LoRA: Low-Rank Adaptation of Large Language Models,\" in Proc. Int. Conf. Learn. Represent. (ICLR), 2022. [Online]. Available: https://openreview.net/forum?id=nZeVKeeFYf9"
+ },
+ {
+  "n": 34,
+  "text": "Runpod, \"GPU Cloud Pricing,\" Runpod. [Online]. Available: https://www.runpod.io/pricing (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 35,
+  "text": "Modal, \"Pricing,\" Modal. [Online]. Available: https://modal.com/pricing (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 36,
+  "text": "S. Alharbi et al., \"SADA: Saudi Audio Dataset for Arabic,\" in Proc. IEEE ICASSP, Seoul, Republic of Korea, Apr. 2024, pp. 10286-10290, doi: 10.1109/ICASSP48485.2024.10446243."
+ },
+ {
+  "n": 37,
+  "text": "A. Ali et al., \"The MGB-2 Challenge: Arabic Multi-Dialect Broadcast Media Recognition,\" in Proc. IEEE Spoken Lang. Technol. Workshop (SLT), San Diego, CA, USA, 2016, pp. 279-284, doi: 10.1109/SLT.2016.7846277."
+ },
+ {
+  "n": 38,
+  "text": "H. Mubarak, A. Hussein, S. A. Chowdhury, and A. Ali, \"QASR: QCRI Aljazeera Speech Resource A Large Scale Annotated Arabic Speech Corpus,\" in Proc. ACL-IJCNLP 2021 (Vol. 1: Long Papers), Online, Aug. 2021, pp. 2274-2285, doi: 10.18653/v1/2021.acl-long.177."
+ },
+ {
+  "n": 39,
+  "text": "Y. M. Alnwsany, \"MasriSpeech-ASR-Finetuning: Egyptian Arabic Speech Fine-Tuning Dataset,\" Hugging Face dataset, v1.0.0, Aug. 2025. [Online]. Available: https://huggingface.co/datasets/NightPrince/MasriSpeech-ASR-Finetuning (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 40,
+  "text": "T. Haidi, \"TikTok Live Studio: Complete Setup Guide for Streaming Gamers (2026),\" Eklipse Blog, May 2026. [Online]. Available: https://blog.eklipse.gg/beginner-guide-2/tiktok-live-studio-setup-guide.html (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 41,
+  "text": "TikFinity, \"TikTok LIVE Requirements: What You Need to Go Live,\" TikFinity Blog, Jan. 12, 2026. [Online]. Available: https://blog.tikfinity.com/tiktok-live-requirements-what-you-need-to-go-live/ (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 42,
+  "text": "TIKTORY, \"Link source not visible,\" TIKTORY Knowledge Base, updated Feb. 23, 2026. [Online]. Available: https://help.tiktory.com/en/pages/link-source-not-visible (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 43,
+  "text": "A. Wasfy, \"whisper-large-v3-turbo-arabic-dialectal-v2,\" Hugging Face model card. [Online]. Available: https://huggingface.co/oddadmix/whisper-large-v3-turbo-arabic-dialectal-v2 (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 44,
+  "text": "M. Bain, J. Huh, T. Han, and A. Zisserman, \"WhisperX: Time-Accurate Speech Transcription of Long-Form Audio,\" in Proc. Interspeech 2023, Dublin, Ireland, Aug. 2023, pp. 4489-4493, doi: 10.21437/Interspeech.2023-78."
+ },
+ {
+  "n": 45,
+  "text": "A. Ali, S. Vogel, and S. Renals, \"Speech Recognition Challenge in the Wild: Arabic MGB-3,\" in Proc. IEEE Autom. Speech Recognit. Understanding Workshop (ASRU), Okinawa, Japan, 2017, pp. 316-322, doi: 10.1109/ASRU.2017.8268952."
+ },
+ {
+  "n": 46,
+  "text": "B. Talafha et al., \"Casablanca: Data and Models for Multidialectal Arabic Speech Recognition,\" in Proc. EMNLP 2024, Miami, FL, USA, Nov. 2024, pp. 21745-21758, doi: 10.18653/v1/2024.emnlp-main.1211."
+ },
+ {
+  "n": 47,
+  "text": "M. K. Al Ali and H. Aldarmaki, \"Mixat: A Data Set of Bilingual Emirati-English Speech,\" in Proc. 3rd Annu. Meeting of the Special Interest Group on Under-resourced Languages (SIGUL) @ LREC-COLING 2024, Turin, Italy, May 2024, pp. 222-226."
+ },
+ {
+  "n": 48,
+  "text": "I. Khaouja, A. El Khair, M. Alaeena, Z. Al-Kaf, and A. Alkhamees, \"Fine-Tuning NVIDIA Nemotron for Saudi Arabic Dialects, with a Path to Other Languages,\" NVIDIA Technical Blog, Sept. 30, 2026. [Online]. Available: https://developer.nvidia.com/blog/fine-tuning-nvidia-nemotron-for-saudi-arabic-dialects-with-a-path-to-other-languages/ (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 49,
+  "text": "Y. Liu, X. Yang, and D. Qu, \"Exploration of Whisper fine-tuning strategies for low-resource ASR,\" EURASIP J. Audio, Speech, Music Process., vol. 2024, no. 1, Art. no. 29, Jun. 2024, doi: 10.1186/s13636-024-00349-3."
+ },
+ {
+  "n": 50,
+  "text": "M. Qian, S. Tang, R. Ma, K. M. Knill, and M. J. F. Gales, \"Learn and Don't Forget: Adding a New Language to ASR Foundation Models,\" in Proc. Interspeech 2024, Kos, Greece, Sep. 2024, pp. 2544-2548, doi: 10.21437/Interspeech.2024-1045."
+ },
+ {
+  "n": 51,
+  "text": "H. Yang, Y. Peng, H. Huang, and S. Li, \"Adapting Whisper for Parameter-efficient Code- Switching Speech Recognition via Soft Prompt Tuning,\" in Proc. Interspeech 2025, Rotterdam, The Netherlands, Aug. 2025, pp. 5203-5207, doi: 10.21437/Interspeech.2025-2549."
+ },
+ {
+  "n": 52,
+  "text": "L. Ducceschi and G. H. Franzini, \"Speech transcription from South Tyrolean Dialect to Standard German with Whisper,\" in Proc. Interspeech 2025, Rotterdam, The Netherlands, Aug. 2025, pp. 1-5, doi: 10.21437/Interspeech.2025-1976."
+ },
+ {
+  "n": 53,
+  "text": "Z. Omar, A. Abdelazim, M. Gomaa, K. Ali, A. Jamal, and A. Fares, \"Parameter-Efficient Fine- Tuning of Whisper for Multi-Dialectal Arabic ASR,\" in Proc. 13th Int. Japan-Africa Conf. Electronics, Communications, and Computations (JAC-ECC), Egypt, Dec. 2025, pp. 281-284, doi: 10.1109/JAC-ECC67970.2025.11417626."
+ },
+ {
+  "n": 54,
+  "text": "B. Talafha, A. Abu Alhassan, and M. Abdul-Mageed, \"Zero-Shot Context-Aware ASR for Diverse Arabic Varieties,\" in Findings of the Association for Computational Linguistics: ACL 2026, San Diego, CA, USA, Jul. 2026, pp. 26029-26044, doi: 10.18653/v1/2026.findings-acl.1296."
+ },
+ {
+  "n": 55,
+  "text": "Silero Team, \"Silero VAD: pre-trained enterprise-grade Voice Activity Detector (VAD), Number Detector and Language Classifier,\" GitHub repository, 2024. [Online]. Available: https://github.com/snakers4/silero-vad (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 56,
+  "text": "Y. Wang, A. Alhmoud, S. Alsahly, M. Alqurishi, and M. Ravanelli, \"Calm-Whisper: Reduce Whisper Hallucination On Non-Speech By Calming Crazy Heads Down,\" in Proc. Interspeech 2025, Rotterdam, The Netherlands, Aug. 2025, pp. 3414-3418, doi: 10.21437/Interspeech.2025-201."
+ },
+ {
+  "n": 57,
+  "text": "M. Zusag, L. Wagner, and B. Thallinger, \"CrisperWhisper: Accurate Timestamps on Verbatim Speech Transcriptions,\" in Proc. Interspeech 2024, Kos, Greece, Sep. 2024, pp. 1265-1269, doi: 10.21437/Interspeech.2024-731."
+ },
+ {
+  "n": 58,
+  "text": "B. Thompson et al., \"Are Caption Metrics Broken? Latency, Deaf and Hard of Hearing User Ratings, and Bias across Technologies,\" arXiv:2609.11408, 2026."
+ },
+ {
+  "n": 59,
+  "text": "BBC, \"BBC Subtitle Guidelines,\" version 1.2.3, Jun. 2024. [Online]. Available: https://bbc.github.io/subtitle-guidelines/ (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 60,
+  "text": "Netflix, \"Arabic Timed Text Style Guide,\" Netflix Partner Help Center. [Online]. Available: https://partnerhelp.netflixstudios.com/hc/en-us/articles/215517947-Arabic-Timed-Text-Style-Guide (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 61,
+  "text": "DolphinVoice, \"VOXO Live,\" DolphinVoice. [Online]. Available: https://dolphinvoice.ai/en/ai-apps/voxo-live-1092693 (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 62,
+  "text": "TikTools, \"No-Code TikTok Live Captions OBS Overlay,\" tik.tools. [Online]. Available: https://tik.tools/captions-overlay (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 63,
+  "text": "Maestra, \"Live Captions and Translation for OBS Studio,\" Maestra. [Online]. Available: https://live.maestra.ai/integrations/obs/ (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 64,
+  "text": "R. Shilkrot, \"LocalVocal: Speech AI assistant OBS plugin,\" GitHub repository. [Online]. Available: https://github.com/royshil/obs-localvocal (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 65,
+  "text": "Whisperr, \"Live Voice Translator,\" Whisperr. [Online]. Available: https://whisperr.co/ (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 66,
+  "text": "Soniox, \"Arabic speech-to-text API,\" Soniox. [Online]. Available: https://soniox.com/speech-to-text/arabic (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 67,
+  "text": "Deepgram, \"Nova-3 Now Supports Arabic and all major Arabic dialects,\" Deepgram Changelog, Jan. 27, 2026. [Online]. Available: https://developers.deepgram.com/changelog/2026/1/27 (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 68,
+  "text": "Speechmatics, \"Speechmatics achieves a world first in bilingual Voice AI with new Arabic- English model,\" Speechmatics, Mar. 6, 2026. [Online]. Available: https://www.speechmatics.com/company/articles-and-news/arabic-english-bilingual-speech-to-text (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 69,
+  "text": "R. Ishida, Ed., \"Arabic & Persian Layout Requirements,\" W3C Group Draft Note, Oct. 2, 2025. [Online]. Available: https://www.w3.org/TR/alreq/ (accessed Oct. 23, 2026)."
+ },
+ {
+  "n": 70,
+  "text": "Mozilla Common Voice, \"Common Voice Scripted Speech 27.0 - Arabic,\" Mozilla Data Collective, Sept. 17, 2026. [Online]. Available: https://mozilladatacollective.com/datasets/cmu5wom3z00ceo107guxtg4xa (accessed Oct. 23, 2026)."
+ }
+]
